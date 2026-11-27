@@ -1,0 +1,291 @@
+/* Mizan: live two-way sync with the user's Google Sheet. No secrets here: the Client ID is public. */
+(function(){
+'use strict';
+const CFG_KEY='mizan.cfg.v1';
+const DEF={
+  clientId:'405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com',
+  sheetId:'1lqXVJyiXYTBjYd-azNvkgmStjnSXYk3lHNoFjEiuNeM' // TEST copy until the user approves the switch
+};
+const T1='בקרה שנתית',T2='מאזן';
+const FY_YEAR=2026,FY_MONTH=5; // fiscal year May 2026 .. April 2027
+const MNAMES=['מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר','ינואר','פברואר','מרץ','אפריל'];
+const SCOPE='https://www.googleapis.com/auth/spreadsheets';
+const ICONS={'הכנסות':'💰','ביטוחים':'🛡️','בריאות':'🩺','חשבונות':'🧾','רכב':'🚗','קניות':'🛒','הלוואות':'🏦','תקשורת':'📱','לימודים':'🎓','בילויים':'🍽️','חו"ל':'✈️','חדר כושר':'🏋️','טיפוח':'💈','ביגוד והנעלה':'👕','שונות':'🎁','ביט':'📲','מזומן ללא מעקב':'💵'};
+const PAL=['#ef4444','#f97316','#f59e0b','#84cc16','#14b8a6','#0ea5e9','#6366f1','#a855f7','#ec4899','#64748b','#10b981','#e11d48','#eab308','#06b6d4'];
+const ALIAS={'ספר':'תספורת'};
+
+/* ---------- cell term helpers (a month cell is a running sum like =150+150-50) ---------- */
+function parseCell(v){
+  if(v===''||v==null)return{ok:true,terms:[],plain:true};
+  if(typeof v==='number')return{ok:true,terms:[v],plain:true};
+  const raw=String(v).trim();
+  const s=raw.replace(/^=/,'').replace(/\s+/g,'');
+  if(s==='')return{ok:true,terms:[],plain:true};
+  if(!/^[+-]?\d+(\.\d+)?([+-]\d+(\.\d+)?)*$/.test(s))return{ok:false,raw};
+  return{ok:true,terms:s.match(/[+-]?\d+(\.\d+)?/g).map(Number),plain:raw[0]!=='='};
+}
+function buildCell(terms,plain){
+  if(!terms.length)return '';
+  if(terms.length===1&&plain)return terms[0];
+  return '='+terms.map((t,i)=>(t<0?'-'+(-t):(i?'+':'')+t)).join('');
+}
+const r2=x=>Math.round(x*100)/100;
+const sumT=a=>r2(a.reduce((s,x)=>s+x,0));
+function removeTerm(terms,x){const i=terms.lastIndexOf(x);if(i<0)return null;return terms.slice(0,i).concat(terms.slice(i+1))}
+function replaceTerm(terms,a,b){const i=terms.lastIndexOf(a);if(i<0)return null;const t=terms.slice();t[i]=b;return t}
+window.__cell={parseCell,buildCell,removeTerm,replaceTerm};
+
+/* ---------- state ---------- */
+let SM=false,TOK=null,TOKEXP=0,GIS=null,SNAP=null,CELLS={},LAY=null,BUSY=false,syncT=null,pollT=null,hiddenAt0=0;
+const cfg=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(CFG_KEY)||'{}'))}catch(_){return{...DEF}}};
+const saveCfg=c=>localStorage.setItem(CFG_KEY,JSON.stringify(c));
+const A1=(sh,a)=>"'"+sh+"'!"+a;
+const colL=i=>String.fromCharCode(65+i);
+const lastDay=(y,m)=>new Date(y,m,0).getDate();
+const monthCol=k=>{const[y,m]=k.split('-').map(Number);const i=(y-FY_YEAR)*12+(m-FY_MONTH);return(i<0||i>11)?-1:4+i};
+const colMonth=c=>{const i=c-4;const m0=FY_MONTH-1+i;const y=FY_YEAR+Math.floor(m0/12);const m=m0%12+1;return y+'-'+String(m).padStart(2,'0')};
+const monthEnd=k=>{const[y,m]=k.split('-').map(Number);return k+'-'+String(lastDay(y,m)).padStart(2,'0')};
+const lab=(g,r,c)=>String((g[r]||[])[c]??'').trim();
+const num=v=>typeof v==='number'?v:(parseFloat(v)||0);
+
+/* ---------- Google auth + Sheets API ---------- */
+function loadGIS(){
+  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+  if(GIS)return GIS;
+  GIS=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=res;s.onerror=()=>{GIS=null;rej(new Error('לא ניתן לטעון את Google'))};document.head.appendChild(s)});
+  return GIS;
+}
+let tokClient=null,tokWait=null;
+function requestToken(prompt){
+  return new Promise((res,rej)=>{
+    try{
+      if(!tokClient)tokClient=google.accounts.oauth2.initTokenClient({client_id:cfg().clientId,scope:SCOPE,callback:r=>{
+        if(r&&r.access_token){TOK=r.access_token;TOKEXP=Date.now()+((+r.expires_in||3600)-60)*1000;tokWait&&tokWait.res();tokWait=null}
+        else{tokWait&&tokWait.rej(new Error((r&&r.error)||'ההתחברות נכשלה'));tokWait=null}},
+        error_callback:e=>{tokWait&&tokWait.rej(new Error(e&&e.type||'ההתחברות בוטלה'));tokWait=null}});
+      tokWait={res,rej};tokClient.requestAccessToken({prompt});
+    }catch(e){rej(e)}
+  });
+}
+function askReconnect(){ // needs a user tap so the popup is allowed
+  return new Promise((res,rej)=>{
+    const s=sheet(`<h2>התחברות מחדש</h2><div class="note">החיבור ל-Google פג. לחץ כדי להתחבר שוב.</div><button class="btn" id="rc1">התחבר עם Google</button><button class="btn sec2" id="rc2">ביטול</button>`,s=>{
+      $('#rc1').onclick=async()=>{try{await requestToken('');closeSheet();res()}catch(e){toast(e.message)}};
+      $('#rc2').onclick=()=>{closeSheet();rej(new Error('בוטל'))};});
+  });
+}
+async function ensureToken(){if(TOK&&Date.now()<TOKEXP)return;await loadGIS();await askReconnect()}
+async function api(path,opt,retry){
+  await ensureToken();
+  const url='https://sheets.googleapis.com/v4/spreadsheets/'+cfg().sheetId+path;
+  const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({'Authorization':'Bearer '+TOK,'Content-Type':'application/json'},opt&&opt.headers)}));
+  if(r.status===401&&!retry){TOK=null;return api(path,opt,true)}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(_){}
+    throw new Error('Google '+r.status+(m?': '+m:''))}
+  return r.json();
+}
+const enc=encodeURIComponent;
+async function getRange(range,render){const j=await api('/values/'+enc(range)+'?valueRenderOption='+render);return j.values||[]}
+async function putCell(range,val){return api('/values/'+enc(range)+'?valueInputOption=USER_ENTERED',{method:'PUT',body:JSON.stringify({range,majorDimension:'ROWS',values:[[val]]})})}
+
+/* ---------- read the sheet into the app's data model ---------- */
+function layout(F){
+  const hdr=F.findIndex(r=>String((r||[])[4]??'').trim()==='מאי');
+  if(hdr<0)throw new Error('מבנה הגיליון השתנה (לא נמצאה שורת החודשים)');
+  MNAMES.forEach((m,i)=>{if(lab(F,hdr,4+i)!==m)throw new Error('מבנה הגיליון השתנה (עמודת החודש '+m+')')});
+  const find=(from,re,col)=>{for(let r=from;r<F.length;r++)if(re.test(lab(F,r,col)))return r;return -1};
+  const incHdr=find(hdr+1,/^הכנסות$/,1),incEnd=find(incHdr+1,/^סה.{0,2}כ הכנסות/,1);
+  const expHdr=find(incEnd+1,/^הוצאות$/,1),expEnd=find(expHdr+1,/^סה.{0,2}כ הוצאות/,1);
+  const savRow=find(expEnd+1,/^חיסכון/,1);
+  if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
+  return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
+}
+function build(F,U,F2,U2){
+  const L=layout(F);LAY=L;CELLS={};
+  const cats=[],txs=[];let gi=-1,grp='';const gcol={};
+  const addCat=(r,name,group,type)=>{if(!(group in gcol))gcol[group]=PAL[Object.keys(gcol).length%PAL.length];
+    cats.push({id:'r'+r,row:r,name,group,type,icon:ICONS[group]||ICONS[name]||'🏷️',color:type==='income'?(r%2?'#22c55e':'#16a34a'):gcol[group],lab:[lab(F,r,1),lab(F,r,2)]})};
+  for(let r=L.incHdr+1;r<L.incEnd;r++){const n=lab(F,r,1);if(n)addCat(r,n,'הכנסות','income')}
+  for(let r=L.expHdr+1;r<L.expEnd;r++){const b=lab(F,r,1),c=lab(F,r,2);if(b)grp=b;if(!b&&!c)continue;addCat(r,c||b,grp,'expense')}
+  const cell=(r,c,type,catId)=>{
+    const f=(F[r]||[])[c],u=(U[r]||[])[c];const p=parseCell(f);CELLS[r+':'+c]=p;const k=colMonth(c);
+    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    if(p.ok){p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)})}
+    else{const v=num(u);if(v!==0)mk(v,0,true)}
+  };
+  cats.forEach(ct=>{for(let c=4;c<16;c++)cell(ct.row,c,ct.type,ct.id)});
+  // accounts
+  const hr=F2.findIndex(r=>(r||[]).some((x,i)=>i===12&&String(x).trim()==='ריכוז חסכונות'));
+  const accounts=[];
+  if(hr>=0)for(let r=hr+1;r<F2.length;r++){const nm=lab(F2,r,13);if(!nm)break;const bal=num((U2[r]||[])[12]);
+    accounts.push({id:'a'+r,row:r,name:nm,institution:lab(F2,r,14),balance:bal,last_updated:'',kind:/^פנסיה/.test(nm)?'pension':'regular'})}
+  const more=accounts.find(a=>a.institution==='More')||accounts[0];
+  // savings row
+  for(let c=4;c<16;c++){const f=(F[L.savRow]||[])[c],u=(U[L.savRow]||[])[c];const p=parseCell(f);CELLS[L.savRow+':'+c]=p;const k=colMonth(c);
+    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    if(p.ok)p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)});else{const v=num(u);if(v!==0)mk(v,0,true)}}
+  // recurring (fixed list in the balance tab, cols E:H)
+  const rec=[];let rg='';
+  const hr2=F2.findIndex(r=>lab(F2,F2.indexOf(r),4)==='הוצאות קבועות');
+  if(hr2>=0){const incCat=cats.find(c=>c.type==='income');
+    for(let r=hr2+1;r<F2.length;r++){const nm=lab(F2,r,6);if(/^סה.{0,2}כ/.test(nm)||(!nm&&!lab(F2,r,4)))break;if(!nm)continue;
+      const g=lab(F2,r,7);if(g)rg=g;const amount=num((U2[r]||[])[4]);const name=ALIAS[nm]||nm;
+      let c=cats.find(x=>x.type==='expense'&&x.group===rg&&x.name===name)||cats.find(x=>x.type==='expense'&&x.name===name&&cats.filter(y=>y.type==='expense'&&y.name===name).length===1);
+      rec.push({id:'q'+r,type:'expense',amount,category_id:c?c.id:null,payment_method:lab(F2,r,5)||'אשראי',description:nm,mode:'charge',unmapped:!c})}
+    for(let r=2;r<hr2+3&&r<F2.length;r++){const nm=lab(F2,r,2),a=num((U2[r]||[])[1]);if(nm&&a&&incCat)rec.push({id:'qi'+r,type:'income',amount:a,category_id:incCat.id,payment_method:'העברה',description:nm+' - '+incCat.name,mode:'charge'})}
+    for(let r=hr2+1;r<F2.length;r++){const nm=lab(F2,r,10),a=num((U2[r]||[])[9]);if(nm&&a&&more){rec.push({id:'qs'+r,type:'saving',amount:a,category_id:null,account_id:(accounts.find(x=>x.institution===nm)||more).id,payment_method:'העברה',description:'חיסכון חודשי - '+nm,mode:'charge'});break}}
+  }
+  return{v:1,categories:cats,accounts,transactions:txs,recurring:rec,applied:{}};
+}
+async function loadSheet(){
+  const j=await api('/values:batchGet?ranges='+enc(A1(T1,'A1:P60'))+'&ranges='+enc(A1(T2,'A1:Q40'))+'&valueRenderOption=FORMULA');
+  const k=await api('/values:batchGet?ranges='+enc(A1(T1,'A1:P60'))+'&ranges='+enc(A1(T2,'A1:Q40'))+'&valueRenderOption=UNFORMATTED_VALUE');
+  const g=(x,i)=>(x.valueRanges&&x.valueRanges[i]&&x.valueRanges[i].values)||[];
+  DB=build(g(j,0),g(k,0),g(j,1),g(k,1));
+  SNAP=JSON.parse(JSON.stringify(DB));
+}
+
+/* ---------- write: append/remove a term in the month cell, re-read, verify ---------- */
+async function readCell(sh,addr){
+  const [f,u]=await Promise.all([getRange(A1(sh,addr),'FORMULA'),getRange(A1(sh,addr),'UNFORMATTED_VALUE')]);
+  return{f:(f[0]||[])[0],u:(u[0]||[])[0]};
+}
+async function mutateMonthCell(row,col,expectLab,fn){
+  const addr=colL(col)+(row+1);
+  const labs=await getRange(A1(T1,'B'+(row+1)+':C'+(row+1)),'FORMULA');
+  const L0=String((labs[0]||[])[0]??'').trim(),L1=String((labs[0]||[])[1]??'').trim();
+  if(expectLab&&(L0!==expectLab[0]||L1!==expectLab[1]))throw new Error('הגיליון השתנה (שורה '+(row+1)+'), רענן ונסה שוב');
+  const cur=await readCell(T1,addr);const p=parseCell(cur.f);
+  if(!p.ok)throw new Error('התא '+addr+' מכיל נוסחה מורכבת, ערוך אותו ישירות בגיליון');
+  const before=num(cur.u);
+  if(Math.abs(before-sumT(p.terms))>0.005)throw new Error('סכום התא '+addr+' לא תואם את הנוסחה');
+  let terms=fn(p.terms.slice());
+  if(!terms)throw new Error('לא נמצא הסכום בתא '+addr+' (ייתכן שנערך בגיליון), רענן');
+  if(p.terms.length&&p.terms.every(t=>t===0)&&p.terms.length===1)terms=terms.filter((t,i)=>!(i===0&&p.terms[0]===0&&terms.length>1));
+  const raw=buildCell(terms,p.plain);
+  const expected=r2(before+sumT(terms)-sumT(p.terms));
+  await putCell(A1(T1,addr),raw);
+  const aft=await readCell(T1,addr);
+  if(Math.abs(num(aft.u)-expected)>0.005){
+    try{await putCell(A1(T1,addr),cur.f===undefined?'':cur.f)}catch(_){}
+    throw new Error('האימות נכשל בתא '+addr+' (המצופה '+expected+', בפועל '+num(aft.u)+'). התא שוחזר');
+  }
+  return{addr,from:cur.f,to:raw,total:num(aft.u)};
+}
+async function writeBalance(a){
+  const addr='M'+(a.row+1);
+  const nm=await getRange(A1(T2,'N'+(a.row+1)),'FORMULA');
+  if(String((nm[0]||[])[0]??'').trim()!==a.name)throw new Error('הגיליון השתנה (חשבון '+a.name+'), רענן');
+  const cur=await readCell(T2,addr);
+  if(typeof cur.f==='string'&&cur.f[0]==='=')throw new Error('יתרת '+a.name+' היא נוסחה, ערוך אותה בגיליון');
+  await putCell(A1(T2,addr),a.balance);
+  const aft=await readCell(T2,addr);
+  if(Math.abs(num(aft.u)-a.balance)>0.005){try{await putCell(A1(T2,addr),cur.f===undefined?'':cur.f)}catch(_){}throw new Error('אימות היתרה נכשל, הערך שוחזר')}
+}
+
+/* ---------- diff local edits against the sheet snapshot and push them ---------- */
+function planOps(){
+  const A=SNAP,B=DB,ops=[];
+  const j=x=>JSON.stringify(x);
+  if(j(A.categories)!==j(B.categories)||j(A.recurring)!==j(B.recurring)||A.accounts.length!==B.accounts.length||
+     A.accounts.some((a,i)=>{const b=B.accounts[i];return !b||a.id!==b.id||a.name!==b.name||a.institution!==b.institution||a.kind!==b.kind}))
+    return{structure:true};
+  const ma=new Map(A.transactions.map(t=>[t.id,t])),mb=new Map(B.transactions.map(t=>[t.id,t]));
+  const catOf=t=>t.type==='saving'?{row:LAY.savRow,lab:null}:B.categories.find(c=>c.id===t.category_id);
+  const spot=t=>{const c=catOf(t);if(!c)throw new Error('בחר קטגוריה');const col=monthCol(t.transaction_date.slice(0,7));if(col<0)throw new Error('התאריך מחוץ לשנה בגיליון (מאי 2026 עד אפריל 2027)');return{row:c.row,col,lab:c.lab}};
+  const val=t=>t.type==='saving'?t.amount:t.amount;
+  for(const [id,t] of ma){const n=mb.get(id);
+    if(!n){if(t.readonly)return{readonly:true};ops.push({kind:'del',t});continue}
+    if(t.amount!==n.amount||t.category_id!==n.category_id||t.type!==n.type||t.transaction_date.slice(0,7)!==n.transaction_date.slice(0,7)){
+      if(t.readonly)return{readonly:true};ops.push({kind:'edit',o:t,n})}}
+  for(const [id,t] of mb)if(!ma.has(id))ops.push({kind:'add',t});
+  const bal=B.accounts.filter((a,i)=>num(a.balance)!==num(A.accounts[i].balance));
+  return{ops,bal,spot,val};
+}
+async function pushOps(pl){
+  const done=[];
+  const oldSpot=t=>{const c=t.type==='saving'?{row:LAY.savRow,lab:null}:SNAP.categories.find(c=>c.id===t.category_id);const col=monthCol(t.transaction_date.slice(0,7));return{row:c.row,col,lab:c.lab}};
+  for(const op of pl.ops){
+    if(op.kind==='add'){const s=pl.spot(op.t);await mutateMonthCell(s.row,s.col,s.lab,ts=>ts.concat([op.t.amount]))}
+    else if(op.kind==='del'){const s=oldSpot(op.t);await mutateMonthCell(s.row,s.col,s.lab,ts=>removeTerm(ts,op.t.amount))}
+    else{const so=oldSpot(op.o),sn=pl.spot(op.n);
+      if(so.row===sn.row&&so.col===sn.col)await mutateMonthCell(so.row,so.col,so.lab,ts=>replaceTerm(ts,op.o.amount,op.n.amount));
+      else{await mutateMonthCell(so.row,so.col,so.lab,ts=>removeTerm(ts,op.o.amount));await mutateMonthCell(sn.row,sn.col,sn.lab,ts=>ts.concat([op.n.amount]))}}
+    done.push(op);
+  }
+  for(const a of pl.bal)await writeBalance(a);
+  return done.length+pl.bal.length;
+}
+function overlay(on,msg){let o=document.getElementById('syncov');
+  if(!on){o&&o.remove();return}
+  if(!o){o=document.createElement('div');o.id='syncov';o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px';document.body.appendChild(o)}
+  o.textContent=msg||'מעדכן את הגיליון…'}
+async function syncNow(){
+  if(!SM||BUSY||!DB)return;BUSY=true;overlay(true);
+  try{
+    const pl=planOps();
+    if(pl.structure){toast('שינוי הקטגוריות, החשבונות והקבועות נעשה ישירות בגיליון')}
+    else if(pl.readonly){toast('תנועה זו מבוססת על נוסחה מורכבת, ערוך אותה בגיליון')}
+    else if(pl.ops.length||pl.bal.length){const n=await pushOps(pl);toast('הגיליון עודכן ואומת ('+n+')')}
+  }catch(e){toast(e.message);console.error(e)}
+  try{await loadSheet()}catch(e){toast(e.message)}
+  BUSY=false;overlay(false);if(!S.locked)render();
+}
+async function refresh(quiet){
+  if(!SM||BUSY||document.querySelector('.sheet-bg'))return;BUSY=true;
+  try{await loadSheet();if(!S.locked)render()}catch(e){if(!quiet)toast(e.message)}
+  BUSY=false;
+}
+
+/* ---------- hook into the app ---------- */
+const _persist=window.persist,_bump=window.bumpAcc,_renderLock=window.renderLock,_lockNow=window.lockNow,_settings=window.openSettings,_openBal=window.openBal;
+window.persist=function(){if(!SM)return _persist();clearTimeout(syncT);syncT=setTimeout(syncNow,60)};
+window.bumpAcc=function(id,d){if(!SM)return _bump(id,d)};
+window.lockNow=function(){if(SM){refresh(true);return}return _lockNow()};
+window.recDone=function(r,k){
+  if(!SM)return(DB.applied[k]||[]).includes(r.id);
+  const col=monthCol(k);if(col<0)return false;
+  const row=r.type==='saving'?LAY.savRow:(DB.categories.find(c=>c.id===r.category_id)||{}).row;
+  if(row==null)return true; // unmapped item: cannot be applied from the app
+  const p=CELLS[row+':'+col];return !!(p&&p.ok&&p.terms.includes(r.amount));
+};
+window.renderLock=function(){
+  _renderLock();
+  const box=document.querySelector('.lock');if(!box||document.getElementById('gbtn'))return;
+  const b=document.createElement('button');b.className='btn';b.id='gbtn';b.type='button';b.style.cssText='margin-top:18px;background:#fff;color:#1f2937;border:1px solid #cbd5e1';
+  b.textContent='כניסה עם Google (הגיליון החי)';
+  const e=document.createElement('div');e.className='note';e.style.marginTop='8px';e.textContent='מחובר ישירות לגיליון "מאזן". שינויים בגיליון מופיעים באפליקציה ולהפך.';
+  box.appendChild(b);box.appendChild(e);
+  loadGIS().catch(()=>{});
+  b.onclick=async()=>{
+    if(!(window.google&&google.accounts&&google.accounts.oauth2)){toast('טוען את Google, נסה שוב בעוד רגע');loadGIS().catch(()=>{});return}
+    try{b.disabled=true;b.textContent='מתחבר…';await requestToken('select_account');SM=true;overlay(true,'טוען מהגיליון…');
+      await loadSheet();S.locked=false;overlay(false);start();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000)}
+    catch(err){SM=false;overlay(false);b.disabled=false;b.textContent='כניסה עם Google (הגיליון החי)';toast(err.message||'ההתחברות נכשלה')}
+  };
+};
+window.openSettings=function(){
+  if(!SM)return _settings();
+  const c=cfg();
+  sheet(`<h2>הגדרות · גיליון חי</h2>
+  <div class="note">מחובר לגיליון: <b style="direction:ltr;display:inline-block">${esc(c.sheetId.slice(0,10))}…</b></div>
+  <button class="btn sec2" id="g-ref">רענן מהגיליון עכשיו</button>
+  <button class="btn sec2" id="g-open">פתח את הגיליון</button>
+  <button class="btn sec2" id="g-exp">גיבוי: ייצוא לקובץ</button>
+  <span class="lbl">גיליון אחר (קישור או מזהה)</span><input id="g-id" type="text" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…">
+  <button class="btn sec2" id="g-set">החלף גיליון</button>
+  <button class="btn danger" id="g-out">התנתקות</button>
+  <div class="note" style="margin-top:14px">הוספה, עריכה ומחיקה של תנועות נכתבות לגיליון כחיבור או חיסור בתוך הנוסחה של החודש (כמו שאתה עושה ידנית), ואז נקראות מחדש ונבדקות. שינויי קטגוריות, חשבונות וקבועות נעשים בגיליון עצמו.</div>`,s=>{
+    $('#g-ref').onclick=()=>{closeSheet();refresh()};
+    $('#g-open').onclick=()=>window.open('https://docs.google.com/spreadsheets/d/'+c.sheetId+'/edit','_blank');
+    $('#g-exp').onclick=doExport;
+    $('#g-set').onclick=async()=>{const v=$('#g-id').value.trim();const m=v.match(/\/d\/([a-zA-Z0-9_-]{20,})/)||v.match(/^([a-zA-Z0-9_-]{30,})$/);if(!m){toast('קישור לא תקין');return}
+      const old=cfg();saveCfg(Object.assign({},old,{sheetId:m[1]}));closeSheet();overlay(true,'טוען…');
+      try{await loadSheet();toast('הוחלף גיליון')}catch(e){saveCfg(old);toast(e.message);try{await loadSheet()}catch(_){}}overlay(false);render()};
+    $('#g-out').onclick=()=>{SM=false;TOK=null;clearInterval(pollT);DB=null;closeSheet();S.locked=true;renderLock()};
+  });
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt0=Date.now();else if(SM&&hiddenAt0&&Date.now()-hiddenAt0>30000)refresh(true)});
+window.__sm={get on(){return SM},set token(t){TOK=t;TOKEXP=Date.now()+3e6},enter:async()=>{SM=true;await loadSheet();S.locked=false;start()},loadSheet,syncNow,build};
+if(S.locked)renderLock();
+})();

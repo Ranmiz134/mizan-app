@@ -222,8 +222,8 @@ const bind={};
 function monthBar(){return`<div class="month"><button id="mnext" aria-label="חודש הבא">›</button><b>${mlabel(S.month)}</b><button id="mprev" aria-label="חודש קודם">‹</button></div>`}
 function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.sel=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.sel=null;render()}}
 function txRow(t){const ic=txIcon(t);const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
-  const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):sign+fmt(t.amount);
-  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${ic.i}</span><span class="mid"><b>${esc(t.description&&!t.description.startsWith('ייבוא')?t.description:txLabel(t))}</b><small>${esc(txLabel(t))} · ${esc(t.payment_method)}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
+  const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):t.type==='income'&&t.amount<0?'-'+fmt(-t.amount):sign+fmt(t.amount);const refund=t.type==='expense'&&t.amount<0?' · החזר':t.type==='income'&&t.amount<0?' · ניכוי/החזר':'';
+  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${ic.i}</span><span class="mid"><b>${esc(t.description&&!t.description.startsWith('ייבוא')?t.description:txLabel(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
 function bindTxRows(){app.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>openTx(DB.transactions.find(t=>t.id===b.dataset.tx)))}
 
 /* ---------- home ---------- */
@@ -280,7 +280,7 @@ function vSav(){
 bind.sav=()=>{$('#addacc').onclick=()=>openAcc();app.querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>openBal(acc(b.dataset.upd)));app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openAcc(acc(b.dataset.edit)))};
 
 /* ---------- recurring ---------- */
-const recDone=(r,k)=>(DB.applied[k]||[]).includes(r.id);
+var recDone=(r,k)=>(DB.applied[k]||[]).includes(r.id);
 function spentIn(r,k){return sum(monthTx(k).filter(t=>t.type===r.type&&t.category_id===r.category_id))}
 function vRec(){
   const k=mkey(todayStr());const R=DB.recurring;
@@ -416,5 +416,6 @@ function openImport(){sheet(`<h2>ייבוא נתונים</h2><div class="note">�
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 renderLock();
 </script>
+<script src="sheets.js"></script>
 </body>
 </html>

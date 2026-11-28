@@ -45,6 +45,7 @@ h1,h2,h3{margin:0}
 .legend{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
 .legend button{display:flex;align-items:center;gap:8px;text-align:right;padding:5px 6px;border-radius:10px;width:100%}
 .legend button.on{background:var(--bg)}
+.mv{display:flex;gap:6px}.mv .btn{width:44px;max-width:44px;padding:0;font-size:15px}.mv .btn:disabled{opacity:.3}
 .lgrow{display:flex;align-items:center;gap:2px}.lgrow>button:first-child{flex:1;min-width:0}
 .legend button.arr{width:34px;height:34px;flex:none;justify-content:center;font-size:18px;color:var(--mute);padding:0;transition:transform .15s}.legend button.arr.open{transform:rotate(180deg)}
 .subs{margin:2px 34px 6px 8px;padding:4px 10px;background:var(--bg);border-radius:10px}.sub{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}.sub .n{flex:1}.sub .v{font-weight:600}.sub .p{font-size:11px;color:var(--mute);width:34px;text-align:left}
@@ -275,13 +276,17 @@ bind.tx=()=>{bindTxRows();const f=S.f;
   [['fm','month'],['ft','type'],['fc','cat'],['fp','pm']].forEach(([id,k])=>$('#'+id).onchange=e=>{f[k]=e.target.value;render()})};
 
 /* ---------- savings ---------- */
+const ORD_KEY='mizan.accorder.v1';
+function accOrder(){try{return JSON.parse(localStorage.getItem(ORD_KEY)||'[]')}catch(e){return[]}}
+function accsOrdered(){const o=accOrder();const idx=a=>{const i=o.indexOf(a.name);return i<0?1e6+DB.accounts.indexOf(a):i};return DB.accounts.slice().sort((x,y)=>idx(x)-idx(y))}
+function moveAcc(id,dir){const l=accsOrdered();const i=l.findIndex(a=>a.id===id);const j=dir==='up'?i-1:i+1;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];localStorage.setItem(ORD_KEY,JSON.stringify(l.map(a=>a.name)));render()}
 function vSav(){
   const tot=sum(DB.accounts,a=>+a.balance||0),pen=sum(DB.accounts.filter(a=>a.kind==='pension'),a=>+a.balance||0);
   return`<div class="networth"><small>שווי נקי כולל</small><b>${fmt(tot)}</b><div class="sub"><span>ללא פנסיה: ${fmt(tot-pen)}</span><span>פנסיה: ${fmt(pen)}</span></div></div>
   <div class="sec"><h2>חשבונות וחסכונות</h2><button class="btn small" id="addacc">+ חשבון</button></div>
-  ${DB.accounts.length?DB.accounts.map(a=>`<div class="card"><div class="acc"><span class="ic" style="background:var(--indigo-bg)">${a.kind==='pension'?'👴':'🏦'}</span><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.institution)} · עודכן ${a.last_updated?a.last_updated.split('-').reverse().join('.'):'—'}</small></span><span class="bal ind">${fmt(a.balance)}</span></div>
-  <div class="accbtns"><button class="btn" data-upd="${a.id}">עדכון יתרה</button><button class="btn sec2" data-edit="${a.id}" style="max-width:90px">עריכה</button></div></div>`).join(''):'<div class="empty">אין חשבונות עדיין</div>'}`}
-bind.sav=()=>{$('#addacc').onclick=()=>openAcc();app.querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>openBal(acc(b.dataset.upd)));app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openAcc(acc(b.dataset.edit)))};
+  ${DB.accounts.length?accsOrdered().map((a,i,arr)=>`<div class="card"><div class="acc"><span class="ic" style="background:var(--indigo-bg)">${a.kind==='pension'?'👴':'🏦'}</span><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.institution)} · עודכן ${a.last_updated?a.last_updated.split('-').reverse().join('.'):'—'}</small></span><span class="bal ind">${fmt(a.balance)}</span></div>
+  <div class="accbtns"><button class="btn" data-upd="${a.id}">עדכון יתרה</button><button class="btn sec2" data-edit="${a.id}" style="max-width:90px">עריכה</button><span class="mv"><button class="btn sec2" data-mv="up" data-id="${a.id}" aria-label="הזז למעלה" ${i===0?'disabled':''}>▲</button><button class="btn sec2" data-mv="dn" data-id="${a.id}" aria-label="הזז למטה" ${i===arr.length-1?'disabled':''}>▼</button></span></div></div>`).join(''):'<div class="empty">אין חשבונות עדיין</div>'}`}
+bind.sav=()=>{$('#addacc').onclick=()=>openAcc();app.querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>openBal(acc(b.dataset.upd)));app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openAcc(acc(b.dataset.edit)));app.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveAcc(b.dataset.id,b.dataset.mv))};
 
 /* ---------- recurring ---------- */
 var recDone=(r,k)=>(DB.applied[k]||[]).includes(r.id);

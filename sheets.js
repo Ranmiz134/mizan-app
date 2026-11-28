@@ -100,7 +100,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-28.4';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-11-28.5';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;

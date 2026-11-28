@@ -320,14 +320,14 @@ function bumpAcc(id,d){const a=acc(id);if(a){a.balance=Math.round(((+a.balance||
 function closeSheet(){document.querySelectorAll('.sheet-bg').forEach(e=>e.remove())}
 function sheet(html,onMount){closeSheet();const bg=document.createElement('div');bg.className='sheet-bg';bg.innerHTML=`<div class="sheet" role="dialog">${html}</div>`;bg.addEventListener('mousedown',e=>{if(e.target===bg)closeSheet()});document.body.appendChild(bg);onMount&&onMount(bg.firstChild);return bg.firstChild}
 function catChips(type,sel,id){const cs=DB.categories.filter(c=>c.type===type);const groups={};cs.forEach(c=>(groups[c.group]=groups[c.group]||[]).push(c));
-  return Object.entries(groups).map(([g,arr])=>`${arr.length>1||arr[0].group!==arr[0].name?`<div class="lbl" style="margin:8px 2px 4px">${esc(g)}</div>`:''}<div class="chips">${arr.map(c=>`<button type="button" class="chip ${sel===c.id?'on':''}" data-${id}="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div>`).join('')}
+  return Object.entries(groups).map(([g,arr])=>`<div class="cg" data-grp="${esc(g)}"><div class="lbl" style="margin:8px 2px 4px">${esc(g)}</div><div class="chips">${arr.map(c=>`<button type="button" class="chip ${sel===c.id?'on':''}" data-${id}="${c.id}">${c.icon} ${esc(c.name)}</button>`).join('')}</div></div>`).join('')}
 
 function openTx(t){
   const edit=!!t;const m=t?{...t}:{type:'expense',amount:'',transaction_date:todayStr(),category_id:null,payment_method:'אשראי',description:'',is_recurring:false,account_id:DB.accounts[0]?.id};
   const old=t?{...t}:null;
   const el=sheet('',s=>{
     const draw=()=>{
-      const typeCats=m.type==='saving'?'':`<span class="lbl">קטגוריה</span><div class="chips scroll" id="cc" style="max-height:200px;display:block">${catChips(m.type,m.category_id,'c')}</div>`;
+      const typeCats=m.type==='saving'?'':`<span class="lbl">קטגוריה</span><input type="search" class="search" id="cq" placeholder="חיפוש קטגוריה…" style="margin-bottom:6px"><div class="chips scroll" id="cc" style="max-height:200px;display:block">${catChips(m.type,m.category_id,'c')}</div>`;
       const accSel=m.type==='saving'?`<span class="lbl">לאיזה חשבון</span><div class="chips">${DB.accounts.map(a=>`<button type="button" class="chip ${m.account_id===a.id?'on':''}" data-a="${a.id}">${esc(a.name)}</button>`).join('')||'<small>הוסף קודם חשבון בלשונית חסכונות</small>'}</div>`:'';
       s.innerHTML=`<h2>${edit?'עריכת תנועה':'תנועה חדשה'}</h2>
       <div class="seg"><button type="button" class="${m.type==='expense'?'on expense':''}" data-ty="expense">הוצאה</button><button type="button" class="${m.type==='income'?'on income':''}" data-ty="income">הכנסה</button><button type="button" class="${m.type==='saving'?'on saving':''}" data-ty="saving">חיסכון</button></div>
@@ -341,6 +341,7 @@ function openTx(t){
       const keep=()=>{m.amount=$('#amt').value;m.transaction_date=$('#dt').value||todayStr();m.description=$('#ds').value};
       s.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{keep();if(m.type!==b.dataset.ty){m.type=b.dataset.ty;m.category_id=null}draw()});
       s.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{keep();m.category_id=b.dataset.c;draw()});
+      const cq=s.querySelector('#cq');cq&&(cq.oninput=()=>{const q=cq.value.trim();s.querySelectorAll('.cg').forEach(g=>{const gm=!q||g.dataset.grp.includes(q);let any=false;g.querySelectorAll('.chip').forEach(c=>{const v=gm||c.textContent.includes(q);c.style.display=v?'':'none';if(v)any=true});g.style.display=any?'':'none'})});
       s.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{keep();m.account_id=b.dataset.a;draw()});
       s.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{keep();m.payment_method=b.dataset.p;draw()});
       const rc=$('#rc');rc&&(rc.onclick=()=>{keep();m.is_recurring=!m.is_recurring;draw()});

@@ -100,7 +100,15 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
+const SEEN_KEY='mizan.seen.v1';
+let SEENMAP=null,SEENNEW=null,SEENCNT=null;
+function seenStart(){try{SEENMAP=JSON.parse(localStorage.getItem(SEEN_KEY)||'null')}catch(e){SEENMAP=null}SEENNEW=SEENMAP===null;if(SEENMAP===null)SEENMAP={};SEENCNT={};SEENCUR={}}
+let SEENCUR={};
+function seenOf(r,c,amount){const b=r+':'+c+':'+amount;const n=SEENCNT[b]=(SEENCNT[b]||0)+1;const key=b+'#'+n;
+  let ts=SEENMAP[key];if(ts===undefined){ts=SEENNEW?0:Date.now();}SEENCUR[key]=ts;return ts}
+function seenEnd(){try{localStorage.setItem(SEEN_KEY,JSON.stringify(SEENCUR))}catch(e){}}
 function build(F,U,F2,U2){
+  seenStart();
   const L=layout(F);LAY=L;CELLS={};
   const cats=[],txs=[];let gi=-1,grp='';const gcol={};
   const addCat=(r,name,group,type)=>{if(!(group in gcol))gcol[group]=PAL[Object.keys(gcol).length%PAL.length];
@@ -109,7 +117,7 @@ function build(F,U,F2,U2){
   for(let r=L.expHdr+1;r<L.expEnd;r++){const b=lab(F,r,1),c=lab(F,r,2);if(b)grp=b;if(!b&&!c)continue;addCat(r,c||b,grp,'expense')}
   const cell=(r,c,type,catId)=>{
     const f=(F[r]||[])[c],u=(U[r]||[])[c];const p=parseCell(f);CELLS[r+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,ord:j,seen:seenOf(r,c,amount),row:r,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
     if(p.ok){p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)})}
     else{const v=num(u);if(v!==0)mk(v,0,true)}
   };
@@ -122,7 +130,7 @@ function build(F,U,F2,U2){
   const more=accounts.find(a=>a.institution==='More')||accounts[0];
   // savings row
   for(let c=4;c<16;c++){const f=(F[L.savRow]||[])[c],u=(U[L.savRow]||[])[c];const p=parseCell(f);CELLS[L.savRow+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,ord:j,seen:seenOf(L.savRow,c,amount),row:L.savRow,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
     if(p.ok)p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)});else{const v=num(u);if(v!==0)mk(v,0,true)}}
   // recurring (fixed list in the balance tab, cols E:H)
   const rec=[];let rg='';
@@ -135,6 +143,7 @@ function build(F,U,F2,U2){
     for(let r=2;r<hr2+3&&r<F2.length;r++){const nm=lab(F2,r,2),a=num((U2[r]||[])[1]);if(nm&&a&&incCat)rec.push({id:'qi'+r,type:'income',amount:a,category_id:incCat.id,payment_method:'העברה',description:nm+' - '+incCat.name,mode:'charge'})}
     for(let r=hr2+1;r<F2.length;r++){const nm=lab(F2,r,10),a=num((U2[r]||[])[9]);if(nm&&a&&more){rec.push({id:'qs'+r,type:'saving',amount:a,category_id:null,account_id:(accounts.find(x=>x.institution===nm)||more).id,payment_method:'העברה',description:'חיסכון חודשי - '+nm,mode:'charge'});break}}
   }
+  seenEnd();
   return{v:1,categories:cats,accounts,transactions:txs,recurring:rec,applied:{}};
 }
 async function loadSheet(guard){
@@ -234,9 +243,15 @@ async function syncNow(){
   try{await loadSheet()}catch(e){toast(e.message)}
   BUSY=false;overlay(false);if(!S.locked)render();
 }
+function staleBanner(on){let b=document.getElementById('stalebn');if(!on){b&&b.remove();return}if(b)return;
+  b=document.createElement('button');b.id='stalebn';b.type='button';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:98;background:#f59e0b;color:#111;font-weight:700;padding:12px 16px;text-align:center;font-size:14px';
+  b.textContent='החיבור ל-Google פג והנתונים לא מתעדכנים. הקש כאן להתחברות מחדש';
+  b.onclick=async()=>{try{await loadGIS();await requestToken('');staleBanner(false);refresh(true)}catch(e){toast(e.message||'ההתחברות נכשלה')}};document.body.appendChild(b)}
 async function refresh(quiet){
-  if(!SM||BUSY||PENDING||document.querySelector('.sheet-bg'))return;BUSY=true;
-  try{if(await loadSheet(true)&&!S.locked)render()}catch(e){if(!quiet)toast(e.message)}
+  if(!SM||BUSY||PENDING||document.querySelector('.sheet-bg'))return;
+  if(quiet&&!(TOK&&Date.now()<TOKEXP)){staleBanner(true);return}
+  BUSY=true;
+  try{if(await loadSheet(true)&&!S.locked)render();staleBanner(false)}catch(e){if(!quiet)toast(e.message)}
   BUSY=false;
 }
 

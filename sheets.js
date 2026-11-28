@@ -59,7 +59,7 @@ let tokClient=null,tokWait=null;
 function requestToken(prompt){
   return new Promise((res,rej)=>{
     try{
-      if(!tokClient)tokClient=google.accounts.oauth2.initTokenClient({client_id:cfg().clientId,scope:SCOPE,callback:r=>{
+      if(!tokClient)tokClient=google.accounts.oauth2.initTokenClient({client_id:cfg().clientId,scope:SCOPE,hint:'ranmizrahi134@gmail.com',callback:r=>{
         if(r&&r.access_token){TOK=r.access_token;TOKEXP=Date.now()+((+r.expires_in||3600)-60)*1000;tokWait&&tokWait.res();tokWait=null}
         else{tokWait&&tokWait.rej(new Error((r&&r.error)||'ההתחברות נכשלה'));tokWait=null}},
         error_callback:e=>{tokWait&&tokWait.rej(new Error(e&&e.type||'ההתחברות בוטלה'));tokWait=null}});
@@ -100,7 +100,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-28.5';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-11-28.6';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -249,13 +249,19 @@ async function syncNow(){
   try{await loadSheet()}catch(e){toast(e.message)}
   BUSY=false;overlay(false);if(!S.locked)render();
 }
+let armed=false;
+function armSilent(){if(armed)return;armed=true;
+  const h=()=>{document.removeEventListener('pointerdown',h,true);armed=false;if(TOK&&Date.now()<TOKEXP)return;
+    if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGIS().catch(()=>{});return}
+    requestToken('').then(()=>{staleBanner(false);refresh(true)}).catch(()=>{})};
+  document.addEventListener('pointerdown',h,true)}
 function staleBanner(on){let b=document.getElementById('stalebn');if(!on){b&&b.remove();return}if(b)return;
   b=document.createElement('button');b.id='stalebn';b.type='button';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:98;background:#f59e0b;color:#111;font-weight:700;padding:12px 16px;text-align:center;font-size:14px';
   b.textContent='מוצגים נתונים שמורים. הקש כאן לרענון מהגיליון';
   b.onclick=async()=>{try{await loadGIS();await requestToken('');staleBanner(false);refresh(true)}catch(e){toast(e.message||'ההתחברות נכשלה')}};document.body.appendChild(b)}
 async function refresh(quiet){
   if(!SM||BUSY||PENDING||document.querySelector('.sheet-bg'))return;
-  if(quiet&&!(TOK&&Date.now()<TOKEXP)){staleBanner(true);return}
+  if(quiet&&!(TOK&&Date.now()<TOKEXP)){staleBanner(true);armSilent();return}
   BUSY=true;
   try{if(await loadSheet(true)&&!S.locked)render();staleBanner(false)}catch(e){if(!quiet)toast(e.message)}
   BUSY=false;
@@ -283,8 +289,8 @@ window.renderLock=function(){
   loadGIS().catch(()=>{});
   b.onclick=async()=>{
     if(!(window.google&&google.accounts&&google.accounts.oauth2)){toast('טוען את Google, נסה שוב בעוד רגע');loadGIS().catch(()=>{});return}
-    try{b.disabled=true;b.textContent='מתחבר…';await requestToken('select_account');SM=true;overlay(true,'טוען מהגיליון…');
-      await loadSheet();try{localStorage.setItem(LIVE_KEY,'1')}catch(e){}S.locked=false;overlay(false);start();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000)}
+    try{b.disabled=true;b.textContent='מתחבר…';await requestToken('');SM=true;overlay(true,'טוען מהגיליון…');
+      await loadSheet();try{localStorage.setItem(LIVE_KEY,'1')}catch(e){}S.locked=false;overlay(false);start();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},60000)}
     catch(err){SM=false;overlay(false);b.disabled=false;b.textContent='כניסה עם Google (הגיליון החי)';toast(err.message||'ההתחברות נכשלה')}
   };
 };
@@ -310,7 +316,7 @@ window.openSettings=function(){
     $('#g-out').onclick=()=>{try{localStorage.removeItem(LIVE_KEY);localStorage.removeItem(CACHE_KEY)}catch(e){}SM=false;TOK=null;clearInterval(pollT);DB=null;closeSheet();S.locked=true;renderLock()};
   });
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt0=Date.now();else if(SM&&hiddenAt0&&Date.now()-hiddenAt0>30000)refresh(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt0=Date.now();else if(SM&&hiddenAt0&&Date.now()-hiddenAt0>8000)refresh(true)});
 window.__sm={get on(){return SM},set token(t){TOK=t;TOKEXP=Date.now()+3e6},enter:async()=>{SM=true;await loadSheet();S.locked=false;start()},loadSheet,syncNow,build};
 function instantStart(){
   try{
@@ -319,14 +325,10 @@ function instantStart(){
     if(!c||c.sid!==cfg().sheetId)return false;
     SM=true;DB=build(c.F,c.U,c.F2,c.U2);SNAP=JSON.parse(JSON.stringify(DB));
     S.locked=false;start();
-    clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000);
+    clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},60000);
     // background refresh: needs a Google token; ask for it silently on the first tap (no sign-in screen blocks the app)
     staleBanner(true);
-    const first=()=>{document.removeEventListener('pointerdown',first,true);if(TOK&&Date.now()<TOKEXP)return;
-      if(!(window.google&&google.accounts&&google.accounts.oauth2))return;
-      requestToken('').then(()=>{staleBanner(false);refresh(true)}).catch(()=>{})};
-    loadGIS().catch(()=>{});
-    document.addEventListener('pointerdown',first,true);
+    armSilent();loadGIS().catch(()=>{});
     return true;
   }catch(e){SM=false;DB=null;S.locked=true;return false}
 }

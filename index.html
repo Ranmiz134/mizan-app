@@ -180,7 +180,7 @@ const txIcon=t=>t.type==='saving'?{i:'🏦',c:'#4f46e5'}:{i:cat(t.category_id)?.
 const monthTx=k=>DB.transactions.filter(t=>mkey(t.transaction_date)===k);
 const sum=(a,f)=>a.reduce((s,t)=>s+(f?f(t):t.amount),0);
 const totals=k=>{const m=monthTx(k);const inc=sum(m.filter(t=>t.type==='income')),exp=sum(m.filter(t=>t.type==='expense')),sav=sum(m.filter(t=>t.type==='saving'));return{inc,exp,sav,net:inc-exp,after:inc-exp-sav}};
-const sortTx=a=>a.sort((x,y)=>y.transaction_date.localeCompare(x.transaction_date)||String(y.id).localeCompare(String(x.id)));
+const sortTx=a=>a.sort((x,y)=>(y.seen||0)-(x.seen||0)||y.transaction_date.localeCompare(x.transaction_date)||(y.ord||0)-(x.ord||0)||(x.row||0)-(y.row||0)||String(y.id).localeCompare(String(x.id)));
 
 /* ---------- boot / lock ---------- */
 const app=$('#app');

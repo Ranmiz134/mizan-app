@@ -100,12 +100,14 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
+const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
 function seenStart(){try{SEENMAP=JSON.parse(localStorage.getItem(SEEN_KEY)||'null')}catch(e){SEENMAP=null}SEENNEW=SEENMAP===null;if(SEENMAP===null)SEENMAP={};SEENCNT={};SEENCUR={}}
 let SEENCUR={};
 function seenOf(r,c,amount){const b=r+':'+c+':'+amount;const n=SEENCNT[b]=(SEENCNT[b]||0)+1;const key=b+'#'+n;
   let ts=SEENMAP[key];if(ts===undefined){ts=SEENNEW?0:Date.now();}SEENCUR[key]=ts;return ts}
+function dispOf(ts){if(!ts)return null;const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function seenEnd(){try{localStorage.setItem(SEEN_KEY,JSON.stringify(SEENCUR))}catch(e){}}
 function build(F,U,F2,U2){
   seenStart();
@@ -117,7 +119,7 @@ function build(F,U,F2,U2){
   for(let r=L.expHdr+1;r<L.expEnd;r++){const b=lab(F,r,1),c=lab(F,r,2);if(b)grp=b;if(!b&&!c)continue;addCat(r,c||b,grp,'expense')}
   const cell=(r,c,type,catId)=>{
     const f=(F[r]||[])[c],u=(U[r]||[])[c];const p=parseCell(f);CELLS[r+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,ord:j,seen:seenOf(r,c,amount),row:r,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,ord:j,seen:seenOf(r,c,amount),disp:null,row:r,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
     if(p.ok){p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)})}
     else{const v=num(u);if(v!==0)mk(v,0,true)}
   };
@@ -130,7 +132,7 @@ function build(F,U,F2,U2){
   const more=accounts.find(a=>a.institution==='More')||accounts[0];
   // savings row
   for(let c=4;c<16;c++){const f=(F[L.savRow]||[])[c],u=(U[L.savRow]||[])[c];const p=parseCell(f);CELLS[L.savRow+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,ord:j,seen:seenOf(L.savRow,c,amount),row:L.savRow,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,ord:j,seen:seenOf(L.savRow,c,amount),disp:null,row:L.savRow,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
     if(p.ok)p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)});else{const v=num(u);if(v!==0)mk(v,0,true)}}
   // recurring (fixed list in the balance tab, cols E:H)
   const rec=[];let rg='';
@@ -143,6 +145,7 @@ function build(F,U,F2,U2){
     for(let r=2;r<hr2+3&&r<F2.length;r++){const nm=lab(F2,r,2),a=num((U2[r]||[])[1]);if(nm&&a&&incCat)rec.push({id:'qi'+r,type:'income',amount:a,category_id:incCat.id,payment_method:'העברה',description:nm+' - '+incCat.name,mode:'charge'})}
     for(let r=hr2+1;r<F2.length;r++){const nm=lab(F2,r,10),a=num((U2[r]||[])[9]);if(nm&&a&&more){rec.push({id:'qs'+r,type:'saving',amount:a,category_id:null,account_id:(accounts.find(x=>x.institution===nm)||more).id,payment_method:'העברה',description:'חיסכון חודשי - '+nm,mode:'charge'});break}}
   }
+  txs.forEach(t=>{t.disp=dispOf(t.seen)});
   seenEnd();
   return{v:1,categories:cats,accounts,transactions:txs,recurring:rec,applied:{}};
 }
@@ -152,7 +155,9 @@ async function loadSheet(guard){
   const g=(x,i)=>(x.valueRanges&&x.valueRanges[i]&&x.valueRanges[i].values)||[];
   if(guard&&PENDING)return false; // a local edit arrived while loading: keep it, sync first
   DB=build(g(j,0),g(k,0),g(j,1),g(k,1));
-  SNAP=JSON.parse(JSON.stringify(DB));return true;
+  SNAP=JSON.parse(JSON.stringify(DB));
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({sid:cfg().sheetId,t:Date.now(),F:g(j,0),U:g(k,0),F2:g(j,1),U2:g(k,1)}))}catch(e){}
+  return true;
 }
 
 /* ---------- write: append/remove a term in the month cell, re-read, verify ---------- */
@@ -245,7 +250,7 @@ async function syncNow(){
 }
 function staleBanner(on){let b=document.getElementById('stalebn');if(!on){b&&b.remove();return}if(b)return;
   b=document.createElement('button');b.id='stalebn';b.type='button';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:98;background:#f59e0b;color:#111;font-weight:700;padding:12px 16px;text-align:center;font-size:14px';
-  b.textContent='החיבור ל-Google פג והנתונים לא מתעדכנים. הקש כאן להתחברות מחדש';
+  b.textContent='מוצגים נתונים שמורים. הקש כאן לרענון מהגיליון';
   b.onclick=async()=>{try{await loadGIS();await requestToken('');staleBanner(false);refresh(true)}catch(e){toast(e.message||'ההתחברות נכשלה')}};document.body.appendChild(b)}
 async function refresh(quiet){
   if(!SM||BUSY||PENDING||document.querySelector('.sheet-bg'))return;
@@ -278,7 +283,7 @@ window.renderLock=function(){
   b.onclick=async()=>{
     if(!(window.google&&google.accounts&&google.accounts.oauth2)){toast('טוען את Google, נסה שוב בעוד רגע');loadGIS().catch(()=>{});return}
     try{b.disabled=true;b.textContent='מתחבר…';await requestToken('select_account');SM=true;overlay(true,'טוען מהגיליון…');
-      await loadSheet();S.locked=false;overlay(false);start();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000)}
+      await loadSheet();try{localStorage.setItem(LIVE_KEY,'1')}catch(e){}S.locked=false;overlay(false);start();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000)}
     catch(err){SM=false;overlay(false);b.disabled=false;b.textContent='כניסה עם Google (הגיליון החי)';toast(err.message||'ההתחברות נכשלה')}
   };
 };
@@ -300,10 +305,28 @@ window.openSettings=function(){
     $('#g-set').onclick=async()=>{const v=$('#g-id').value.trim();const m=v.match(/\/d\/([a-zA-Z0-9_-]{20,})/)||v.match(/^([a-zA-Z0-9_-]{30,})$/);if(!m){toast('קישור לא תקין');return}
       const old=cfg();saveCfg(Object.assign({},old,{sheetId:m[1]}));closeSheet();overlay(true,'טוען…');
       try{await loadSheet();toast('הוחלף גיליון')}catch(e){saveCfg(old);toast(e.message);try{await loadSheet()}catch(_){}}overlay(false);render()};
-    $('#g-out').onclick=()=>{SM=false;TOK=null;clearInterval(pollT);DB=null;closeSheet();S.locked=true;renderLock()};
+    $('#g-out').onclick=()=>{try{localStorage.removeItem(LIVE_KEY);localStorage.removeItem(CACHE_KEY)}catch(e){}SM=false;TOK=null;clearInterval(pollT);DB=null;closeSheet();S.locked=true;renderLock()};
   });
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt0=Date.now();else if(SM&&hiddenAt0&&Date.now()-hiddenAt0>30000)refresh(true)});
 window.__sm={get on(){return SM},set token(t){TOK=t;TOKEXP=Date.now()+3e6},enter:async()=>{SM=true;await loadSheet();S.locked=false;start()},loadSheet,syncNow,build};
-if(S.locked)renderLock();
+function instantStart(){
+  try{
+    if(localStorage.getItem(LIVE_KEY)!=='1')return false;
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    if(!c||c.sid!==cfg().sheetId)return false;
+    SM=true;DB=build(c.F,c.U,c.F2,c.U2);SNAP=JSON.parse(JSON.stringify(DB));
+    S.locked=false;start();
+    clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refresh(true)},90000);
+    // background refresh: needs a Google token; ask for it silently on the first tap (no sign-in screen blocks the app)
+    staleBanner(true);
+    const first=()=>{document.removeEventListener('pointerdown',first,true);if(TOK&&Date.now()<TOKEXP)return;
+      if(!(window.google&&google.accounts&&google.accounts.oauth2))return;
+      requestToken('').then(()=>{staleBanner(false);refresh(true)}).catch(()=>{})};
+    loadGIS().catch(()=>{});
+    document.addEventListener('pointerdown',first,true);
+    return true;
+  }catch(e){SM=false;DB=null;S.locked=true;return false}
+}
+if(!instantStart()&&S.locked)renderLock();
 })();

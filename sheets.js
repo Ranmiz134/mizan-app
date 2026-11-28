@@ -4,8 +4,10 @@
 const CFG_KEY='mizan.cfg.v1';
 const DEF={
   clientId:'405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com',
-  sheetId:'1lqXVJyiXYTBjYd-azNvkgmStjnSXYk3lHNoFjEiuNeM' // TEST copy until the user approves the switch
+  sheetId:'1vUh-oj9I_lLhLB0nlQSmK29Wnrr96ywRBACt-aH2Y9U' // the user's original sheet (approved 2026-11-28 17:01)
 };
+const SHEET_ORIG='1vUh-oj9I_lLhLB0nlQSmK29Wnrr96ywRBACt-aH2Y9U',SHEET_TEST='1lqXVJyiXYTBjYd-azNvkgmStjnSXYk3lHNoFjEiuNeM';
+try{if(localStorage.getItem('mizan.sheetmig')!=='orig1'){const o=JSON.parse(localStorage.getItem(CFG_KEY)||'{}');delete o.sheetId;localStorage.setItem(CFG_KEY,JSON.stringify(o));localStorage.setItem('mizan.sheetmig','orig1');localStorage.removeItem('mizan.cache.v1')}}catch(e){}
 const T1='בקרה שנתית',T2='מאזן';
 const FY_YEAR=2026,FY_MONTH=5; // fiscal year May 2026 .. April 2027
 const MNAMES=['מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר','ינואר','פברואר','מרץ','אפריל'];
@@ -100,7 +102,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-28.6';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-11-28.7';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -298,18 +300,21 @@ window.openSettings=function(){
   if(!SM)return _settings();
   const c=cfg();
   sheet(`<h2>הגדרות · גיליון חי</h2>
-  <div class="note">מחובר לגיליון: <b style="direction:ltr;display:inline-block">${esc(c.sheetId.slice(0,10))}…</b></div>
+  <div class="note">מחובר לגיליון: <b>${c.sheetId===SHEET_TEST?'עותק בדיקה (TEST)':c.sheetId===SHEET_ORIG?'הגיליון המקורי':esc(c.sheetId.slice(0,10))+'…'}</b></div>
   <div class="note" style="direction:ltr;text-align:left">גרסה: ${BUILD}</div>
   <button class="btn sec2" id="g-ref">רענן מהגיליון עכשיו</button>
   <button class="btn sec2" id="g-open">פתח את הגיליון</button>
   <button class="btn sec2" id="g-exp">גיבוי: ייצוא לקובץ</button>
   <span class="lbl">גיליון אחר (קישור או מזהה)</span><input id="g-id" type="text" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…">
   <button class="btn sec2" id="g-set">החלף גיליון</button>
+  <button class="btn sec2" id="g-test">${c.sheetId===SHEET_TEST?'חזרה לגיליון המקורי':'מעבר לעותק הבדיקה (TEST)'}</button>
   <button class="btn danger" id="g-out">התנתקות</button>
   <div class="note" style="margin-top:14px">הוספה, עריכה ומחיקה של תנועות נכתבות לגיליון כחיבור או חיסור בתוך הנוסחה של החודש (כמו שאתה עושה ידנית), ואז נקראות מחדש ונבדקות. שינויי קטגוריות, חשבונות וקבועות נעשים בגיליון עצמו.</div>`,s=>{
     $('#g-ref').onclick=()=>{closeSheet();refresh()};
     $('#g-open').onclick=()=>window.open('https://docs.google.com/spreadsheets/d/'+c.sheetId+'/edit','_blank');
     $('#g-exp').onclick=doExport;
+    $('#g-test').onclick=async()=>{const old=cfg();const to=old.sheetId===SHEET_TEST?SHEET_ORIG:SHEET_TEST;saveCfg(Object.assign({},old,{sheetId:to}));closeSheet();overlay(true,'טוען…');
+      try{await loadSheet();toast(to===SHEET_TEST?'עברת לעותק הבדיקה':'חזרת לגיליון המקורי')}catch(e){saveCfg(old);toast(e.message);try{await loadSheet()}catch(_){}}overlay(false);render()};
     $('#g-set').onclick=async()=>{const v=$('#g-id').value.trim();const m=v.match(/\/d\/([a-zA-Z0-9_-]{20,})/)||v.match(/^([a-zA-Z0-9_-]{30,})$/);if(!m){toast('קישור לא תקין');return}
       const old=cfg();saveCfg(Object.assign({},old,{sheetId:m[1]}));closeSheet();overlay(true,'טוען…');
       try{await loadSheet();toast('הוחלף גיליון')}catch(e){saveCfg(old);toast(e.message);try{await loadSheet()}catch(_){}}overlay(false);render()};

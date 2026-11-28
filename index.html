@@ -262,7 +262,7 @@ function vTx(){
   let list=DB.transactions.filter(t=>(f.month==='all'||mkey(t.transaction_date)===f.month)&&(f.type==='all'||t.type===f.type)&&(f.cat==='all'||t.category_id===f.cat)&&(f.pm==='all'||t.payment_method===f.pm));
   const q=f.q.trim();if(q)list=list.filter(t=>(t.description+' '+txLabel(t)+' '+t.payment_method+' '+t.amount).includes(q));
   sortTx(list);const inc=sum(list.filter(t=>t.type==='income')),exp=sum(list.filter(t=>t.type==='expense'));
-  let html='',last='';list.slice(0,300).forEach(t=>{if(t.transaction_date!==last){last=t.transaction_date;html+=`<div class="daytitle">${dlabel(last)}</div>`}html+=txRow(t)});
+  let html='',last='';list.slice(0,300).forEach(t=>{const dd=t.disp||t.transaction_date;if(dd!==last){last=dd;html+=`<div class="daytitle">${dd===todayStr()?'היום · ':''}${dlabel(last)}</div>`}html+=txRow(t)});
   const cats=DB.categories.slice().sort((a,b)=>clabel(a).localeCompare(clabel(b),'he'));
   return`<input type="search" class="search" id="q" placeholder="חיפוש תנועה…" value="${esc(f.q)}">
   <div class="filters"><select id="fm"><option value="all">כל החודשים</option>${months.map(m=>`<option value="${m}" ${f.month===m?'selected':''}>${mlabel(m)}</option>`).join('')}</select>

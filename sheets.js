@@ -36,7 +36,7 @@ function replaceTerm(terms,a,b){const i=terms.lastIndexOf(a);if(i<0)return null;
 window.__cell={parseCell,buildCell,removeTerm,replaceTerm};
 
 /* ---------- state ---------- */
-let SM=false,TOK=null,TOKEXP=0,GIS=null,SNAP=null,CELLS={},LAY=null,BUSY=false,syncT=null,pollT=null,hiddenAt0=0;
+let PENDING=false,SM=false,TOK=null,TOKEXP=0,GIS=null,SNAP=null,CELLS={},LAY=null,BUSY=false,syncT=null,pollT=null,hiddenAt0=0;
 const cfg=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(CFG_KEY)||'{}'))}catch(_){return{...DEF}}};
 const saveCfg=c=>localStorage.setItem(CFG_KEY,JSON.stringify(c));
 const A1=(sh,a)=>"'"+sh+"'!"+a;
@@ -137,12 +137,13 @@ function build(F,U,F2,U2){
   }
   return{v:1,categories:cats,accounts,transactions:txs,recurring:rec,applied:{}};
 }
-async function loadSheet(){
+async function loadSheet(guard){
   const j=await api('/values:batchGet?ranges='+enc(A1(T1,'A1:P60'))+'&ranges='+enc(A1(T2,'A1:Q40'))+'&valueRenderOption=FORMULA');
   const k=await api('/values:batchGet?ranges='+enc(A1(T1,'A1:P60'))+'&ranges='+enc(A1(T2,'A1:Q40'))+'&valueRenderOption=UNFORMATTED_VALUE');
   const g=(x,i)=>(x.valueRanges&&x.valueRanges[i]&&x.valueRanges[i].values)||[];
+  if(guard&&PENDING)return false; // a local edit arrived while loading: keep it, sync first
   DB=build(g(j,0),g(k,0),g(j,1),g(k,1));
-  SNAP=JSON.parse(JSON.stringify(DB));
+  SNAP=JSON.parse(JSON.stringify(DB));return true;
 }
 
 /* ---------- write: append/remove a term in the month cell, re-read, verify ---------- */
@@ -221,7 +222,9 @@ function overlay(on,msg){let o=document.getElementById('syncov');
   if(!o){o=document.createElement('div');o.id='syncov';o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px';document.body.appendChild(o)}
   o.textContent=msg||'מעדכן את הגיליון…'}
 async function syncNow(){
-  if(!SM||BUSY||!DB)return;BUSY=true;overlay(true);
+  if(!SM||!DB)return;
+  if(BUSY){clearTimeout(syncT);syncT=setTimeout(syncNow,400);return}
+  PENDING=false;BUSY=true;overlay(true);
   try{
     const pl=planOps();
     if(pl.structure){toast('שינוי הקטגוריות, החשבונות והקבועות נעשה ישירות בגיליון')}
@@ -232,14 +235,14 @@ async function syncNow(){
   BUSY=false;overlay(false);if(!S.locked)render();
 }
 async function refresh(quiet){
-  if(!SM||BUSY||document.querySelector('.sheet-bg'))return;BUSY=true;
-  try{await loadSheet();if(!S.locked)render()}catch(e){if(!quiet)toast(e.message)}
+  if(!SM||BUSY||PENDING||document.querySelector('.sheet-bg'))return;BUSY=true;
+  try{if(await loadSheet(true)&&!S.locked)render()}catch(e){if(!quiet)toast(e.message)}
   BUSY=false;
 }
 
 /* ---------- hook into the app ---------- */
 const _persist=window.persist,_bump=window.bumpAcc,_renderLock=window.renderLock,_lockNow=window.lockNow,_settings=window.openSettings,_openBal=window.openBal;
-window.persist=function(){if(!SM)return _persist();clearTimeout(syncT);syncT=setTimeout(syncNow,60)};
+window.persist=function(){if(!SM)return _persist();PENDING=true;clearTimeout(syncT);syncT=setTimeout(syncNow,60)};
 window.bumpAcc=function(id,d){if(!SM)return _bump(id,d)};
 window.lockNow=function(){if(SM){refresh(true);return}return _lockNow()};
 window.recDone=function(r,k){

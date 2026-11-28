@@ -100,6 +100,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
+const BUILD='2026-11-28.4';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -292,6 +293,7 @@ window.openSettings=function(){
   const c=cfg();
   sheet(`<h2>הגדרות · גיליון חי</h2>
   <div class="note">מחובר לגיליון: <b style="direction:ltr;display:inline-block">${esc(c.sheetId.slice(0,10))}…</b></div>
+  <div class="note" style="direction:ltr;text-align:left">גרסה: ${BUILD}</div>
   <button class="btn sec2" id="g-ref">רענן מהגיליון עכשיו</button>
   <button class="btn sec2" id="g-open">פתח את הגיליון</button>
   <button class="btn sec2" id="g-exp">גיבוי: ייצוא לקובץ</button>

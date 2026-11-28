@@ -422,7 +422,7 @@ function openImport(){sheet(`<h2>ייבוא נתונים</h2><div class="note">�
       d.accounts=d.accounts||[];d.recurring=d.recurring||[];d.applied=d.applied||{};DB=d;await flush();closeSheet();S.tab='home';toast('יובאו '+d.transactions.length+' תנועות');render()}catch(e){$('#err').textContent='שגיאה: '+e.message}}})}
 
 /* ---------- init ---------- */
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 renderLock();
 </script>
 <script src="sheets.js"></script>

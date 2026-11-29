@@ -148,7 +148,7 @@ const shiftM=(k,n)=>{let[y,m]=k.split('-').map(Number);m+=n;while(m>12){m-=12;y+
 const dlabel=d=>{const[y,m,dd]=d.split('-').map(Number);const wd=['יום א׳','יום ב׳','יום ג׳','יום ד׳','יום ה׳','יום ו׳','שבת'][new Date(y,m-1,dd).getDay()];return wd+', '+dd+' ב'+MONTHS[m-1]};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const b64=u=>btoa(String.fromCharCode(...u));const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function toast(m,ms){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2200)}
 
 /* ---------- crypto + storage (data is encrypted on this device with the password) ---------- */
 const LS={salt:'mizan.salt.v1',blob:'mizan.blob.v1'};
@@ -282,7 +282,7 @@ function accsOrdered(){const o=accOrder();const idx=a=>{const i=o.indexOf(a.name
 function moveAcc(id,dir){const l=accsOrdered();const i=l.findIndex(a=>a.id===id);const j=dir==='up'?i-1:i+1;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];localStorage.setItem(ORD_KEY,JSON.stringify(l.map(a=>a.name)));render()}
 function vSav(){
   const tot=sum(DB.accounts,a=>+a.balance||0),pen=sum(DB.accounts.filter(a=>a.kind==='pension'),a=>+a.balance||0);
-  return`<div class="networth"><small>שווי נקי כולל</small><b>${fmt(tot)}</b><div class="sub"><span>ללא פנסיה: ${fmt(tot-pen)}</span><span>פנסיה: ${fmt(pen)}</span></div></div>
+  return`<div class="networth"><small>שווי נקי ללא פנסיה</small><b>${fmt(tot-pen)}</b><div class="sub"><span>שווי נקי כולל: ${fmt(tot)}</span><span>פנסיה: ${fmt(pen)}</span></div></div>
   <div class="sec"><h2>חשבונות וחסכונות</h2><button class="btn small" id="addacc">+ חשבון</button></div>
   ${DB.accounts.length?accsOrdered().map((a,i,arr)=>`<div class="card"><div class="acc"><span class="ic" style="background:var(--indigo-bg)">${a.kind==='pension'?'👴':'🏦'}</span><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.institution)} · עודכן ${a.last_updated?a.last_updated.split('-').reverse().join('.'):'—'}</small></span><span class="bal ind">${fmt(a.balance)}</span></div>
   <div class="accbtns"><button class="btn" data-upd="${a.id}">עדכון יתרה</button><button class="btn sec2" data-edit="${a.id}" style="max-width:90px">עריכה</button><span class="mv"><button class="btn sec2" data-mv="up" data-id="${a.id}" aria-label="הזז למעלה" ${i===0?'disabled':''}>▲</button><button class="btn sec2" data-mv="dn" data-id="${a.id}" aria-label="הזז למטה" ${i===arr.length-1?'disabled':''}>▼</button></span></div></div>`).join(''):'<div class="empty">אין חשבונות עדיין</div>'}`}

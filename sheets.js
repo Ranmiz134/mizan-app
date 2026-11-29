@@ -102,7 +102,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-28.8';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-11-29.1';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -195,8 +195,10 @@ async function writeBalance(a){
   const nm=await getRange(A1(T2,'N'+(a.row+1)),'FORMULA');
   if(String((nm[0]||[])[0]??'').trim()!==a.name)throw new Error('הגיליון השתנה (חשבון '+a.name+'), רענן');
   const cur=await readCell(T2,addr);
-  if(typeof cur.f==='string'&&cur.f[0]==='=')throw new Error('יתרת '+a.name+' היא נוסחה, ערוך אותה בגיליון');
-  await putCell(A1(T2,addr),a.balance);
+  const isF=typeof cur.f==='string'&&cur.f[0]==='=';
+  const simple=isF&&/^=\s*[+-]?\d+(\.\d+)?\s*$/.test(cur.f); // a constant written as =1560 (the user's style)
+  if(isF&&!simple)throw new Error('יתרת '+a.name+' היא נוסחה מורכבת, ערוך אותה בגיליון');
+  await putCell(A1(T2,addr),simple?'='+a.balance:a.balance);
   const aft=await readCell(T2,addr);
   if(Math.abs(num(aft.u)-a.balance)>0.005){try{await putCell(A1(T2,addr),cur.f===undefined?'':cur.f)}catch(_){}throw new Error('אימות היתרה נכשל, הערך שוחזר')}
 }
@@ -247,7 +249,7 @@ async function syncNow(){
     if(pl.structure){toast('שינוי הקטגוריות, החשבונות והקבועות נעשה ישירות בגיליון')}
     else if(pl.readonly){toast('תנועה זו מבוססת על נוסחה מורכבת, ערוך אותה בגיליון')}
     else if(pl.ops.length||pl.bal.length){const n=await pushOps(pl);toast('הגיליון עודכן ואומת ('+n+')')}
-  }catch(e){toast(e.message);console.error(e)}
+  }catch(e){toast('לא נשמר בגיליון: '+e.message,6000);console.error(e)}
   try{await loadSheet()}catch(e){toast(e.message)}
   BUSY=false;overlay(false);if(!S.locked)render();
 }

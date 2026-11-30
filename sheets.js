@@ -102,7 +102,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-29.2';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-11-30.1';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -132,6 +132,11 @@ function build(F,U,F2,U2){
   const accounts=[];
   if(hr>=0)for(let r=hr+1;r<F2.length;r++){const nm=lab(F2,r,13);if(!nm)break;const bal=num((U2[r]||[])[12]);
     accounts.push({id:'a'+r,row:r,name:nm,institution:lab(F2,r,14),balance:bal,last_updated:'',kind:/^פנסיה/.test(nm)?'pension':'regular'})}
+  // the sheet has no dates: remember per device when each balance last changed
+  try{const K='mizan.accupd.v1';const m0=JSON.parse(localStorage.getItem(K)||'null');const nm={};const td=dispOf(Date.now());
+    accounts.forEach(x=>{const p=m0&&m0[x.name];let d='';if(p){d=Math.abs((+p.bal)-x.balance)>0.005?td:(p.date||'')}
+      x.last_updated=d;nm[x.name]={bal:x.balance,date:d}});
+    localStorage.setItem(K,JSON.stringify(nm))}catch(e){}
   const more=accounts.find(a=>a.institution==='More')||accounts[0];
   // savings row
   for(let c=4;c<16;c++){const f=(F[L.savRow]||[])[c],u=(U[L.savRow]||[])[c];const p=parseCell(f);CELLS[L.savRow+':'+c]=p;const k=colMonth(c);

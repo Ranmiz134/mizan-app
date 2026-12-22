@@ -336,7 +336,7 @@ function openTx(t){
       ${typeCats}${accSel}
       <span class="lbl">אמצעי תשלום</span><div class="chips">${PM.map(p=>`<button type="button" class="chip ${m.payment_method===p?'on':''}" data-p="${p}">${p}</button>`).join('')}</div>
       <span class="lbl">תאריך</span><input id="dt" type="date" value="${m.transaction_date}">
-      <span class="lbl">הערה (לא חובה)${window.__sm?.on?' · נשמרת רק במכשיר הזה':''}</span><input id="ds" type="text" value="${esc(m.description)}" placeholder="למשל: סופר שכונתי">
+      <span class="lbl">הערה (לא חובה)${window.__sm?.on?' · לא נשלחת לגיליון':''}</span><input id="ds" type="text" value="${esc(m.description)}" placeholder="למשל: סופר שכונתי">
       ${edit?'':`<div class="sw ${m.is_recurring?'on':''}" id="rc">תנועה קבועה (כל חודש)<span class="t"></span></div>`}
       <button class="btn" id="save">${edit?'שמור שינויים':'שמור'}</button>${edit?'<button class="btn danger" id="del">מחיקה</button>':''}`;
       const keep=()=>{m.amount=$('#amt').value;m.transaction_date=$('#dt').value||todayStr();m.description=$('#ds').value};

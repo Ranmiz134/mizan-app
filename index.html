@@ -225,9 +225,10 @@ function render(){
 const bind={};
 function monthBar(){return`<div class="month"><button id="mnext" aria-label="חודש הבא">›</button><b>${mlabel(S.month)}</b><button id="mprev" aria-label="חודש קודם">‹</button></div>`}
 function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.sel=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.sel=null;render()}}
+const txTitle=t=>txLabel(t)+(t.description?'-'+t.description:'');
 function txRow(t){const ic=txIcon(t);const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
   const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):t.type==='income'&&t.amount<0?'-'+fmt(-t.amount):sign+fmt(t.amount);const refund=t.type==='expense'&&t.amount<0?' · החזר':t.type==='income'&&t.amount<0?' · ניכוי/החזר':'';
-  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${ic.i}</span><span class="mid"><b>${esc(t.description&&!t.description.startsWith('ייבוא')?t.description:txLabel(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
+  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${ic.i}</span><span class="mid"><b>${esc(txTitle(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
 function bindTxRows(){app.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>openTx(DB.transactions.find(t=>t.id===b.dataset.tx)))}
 
 /* ---------- home ---------- */
@@ -335,7 +336,7 @@ function openTx(t){
       ${typeCats}${accSel}
       <span class="lbl">אמצעי תשלום</span><div class="chips">${PM.map(p=>`<button type="button" class="chip ${m.payment_method===p?'on':''}" data-p="${p}">${p}</button>`).join('')}</div>
       <span class="lbl">תאריך</span><input id="dt" type="date" value="${m.transaction_date}">
-      <span class="lbl">הערה (לא חובה)</span><input id="ds" type="text" value="${esc(m.description)}" placeholder="למשל: סופר שכונתי">
+      <span class="lbl">הערה (לא חובה)${window.__sm?.on?' · נשמרת רק במכשיר הזה':''}</span><input id="ds" type="text" value="${esc(m.description)}" placeholder="למשל: סופר שכונתי">
       ${edit?'':`<div class="sw ${m.is_recurring?'on':''}" id="rc">תנועה קבועה (כל חודש)<span class="t"></span></div>`}
       <button class="btn" id="save">${edit?'שמור שינויים':'שמור'}</button>${edit?'<button class="btn danger" id="del">מחיקה</button>':''}`;
       const keep=()=>{m.amount=$('#amt').value;m.transaction_date=$('#dt').value||todayStr();m.description=$('#ds').value};
@@ -347,8 +348,8 @@ function openTx(t){
       const rc=$('#rc');rc&&(rc.onclick=()=>{keep();m.is_recurring=!m.is_recurring;draw()});
       $('#save').onclick=()=>{keep();const amount=parseFloat(m.amount);if(!(amount!==0)||isNaN(amount)){toast('הכנס סכום');return}
         if(m.type==='saving'){if(!m.account_id){toast('בחר חשבון');return}}else if(!m.category_id){toast('בחר קטגוריה');return}
-        const rec={id:m.id||uid('t'),amount,transaction_date:m.transaction_date,category_id:m.type==='saving'?null:m.category_id,type:m.type,payment_method:m.payment_method,description:m.description.trim(),is_recurring:!!m.is_recurring};
-        if(m.type==='saving')rec.account_id=m.account_id;
+        const rec={...t,id:m.id||uid('t'),amount,transaction_date:m.transaction_date,category_id:m.type==='saving'?null:m.category_id,type:m.type,payment_method:m.payment_method,description:m.description.trim(),is_recurring:!!m.is_recurring};
+        if(m.type==='saving')rec.account_id=m.account_id;else delete rec.account_id;
         if(m.recurring_id)rec.recurring_id=m.recurring_id;
         if(edit){if(old.type==='saving')bumpAcc(old.account_id,-old.amount);const i=DB.transactions.findIndex(x=>x.id===old.id);DB.transactions[i]=rec}else DB.transactions.push(rec);
         if(rec.type==='saving')bumpAcc(rec.account_id,rec.amount);

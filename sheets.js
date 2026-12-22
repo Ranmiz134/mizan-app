@@ -102,7 +102,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-11-30.1';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-12-22.1';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -112,21 +112,50 @@ function seenOf(r,c,amount){const b=r+':'+c+':'+amount;const n=SEENCNT[b]=(SEENC
   let ts=SEENMAP[key];if(ts===undefined){ts=SEENNEW?0:Date.now();}SEENCUR[key]=ts;return ts}
 function dispOf(ts){if(!ts)return null;const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function seenEnd(){try{localStorage.setItem(SEEN_KEY,JSON.stringify(SEENCUR))}catch(e){}}
+// Live notes are local only. Sheets has no transaction IDs, so retain each cell's
+// term order and associate a note with its exact occurrence, not the amount alone.
+const NOTES_KEY='mizan.txnotes.v1';
+const noteKey=(row,col,labs)=>JSON.stringify([row,col,labs]);
+const sameTerms=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+function noteStore(){return JSON.parse(localStorage.getItem(NOTES_KEY)||'{}')}
+function cellNotes(store,key,terms){
+  const saved=store[cfg().sheetId]?.[key];
+  if(!saved)return terms.map(()=> '');
+  if(sameTerms(saved.terms,terms))return terms.map((_,i)=>saved.notes[i]||'');
+  // External edits: match only unique surviving amounts. Duplicate identities
+  // cannot safely be inferred after the cell was changed outside the app.
+  return terms.map(v=>{
+    const j=saved.terms.indexOf(v);
+    return j>=0&&saved.terms.lastIndexOf(v)===j&&terms.indexOf(v)===terms.lastIndexOf(v)?saved.notes[j]||'':'';
+  });
+}
+function saveCellNotes(key,terms,notes){
+  const store=noteStore(),sid=cfg().sheetId,group=store[sid]||{};
+  if(notes.some(Boolean))group[key]={terms,notes};else delete group[key];
+  if(Object.keys(group).length)store[sid]=group;else delete store[sid];
+  localStorage.setItem(NOTES_KEY,JSON.stringify(store));
+}
+function saveVerifiedNotes(key,terms,notes){
+  try{saveCellNotes(key,terms,notes);return true}
+  catch(e){toast('הסכום נשמר, אבל לא ניתן לשמור את ההערה במכשיר הזה',6000);console.error(e);return false}
+}
 function build(F,U,F2,U2){
   seenStart();
   const L=layout(F);LAY=L;CELLS={};
+  let notes={};try{notes=noteStore()}catch(_){}
   const cats=[],txs=[];let gi=-1,grp='';const gcol={};
   const addCat=(r,name,group,type)=>{if(!(group in gcol))gcol[group]=PAL[Object.keys(gcol).length%PAL.length];
     cats.push({id:'r'+r,row:r,name,group,type,icon:ICONS[group]||ICONS[name]||'🏷️',color:type==='income'?(r%2?'#22c55e':'#16a34a'):gcol[group],lab:[lab(F,r,1),lab(F,r,2)]})};
   for(let r=L.incHdr+1;r<L.incEnd;r++){const n=lab(F,r,1);if(n)addCat(r,n,'הכנסות','income')}
   for(let r=L.expHdr+1;r<L.expEnd;r++){const b=lab(F,r,1),c=lab(F,r,2);if(b)grp=b;if(!b&&!c)continue;addCat(r,c||b,grp,'expense')}
-  const cell=(r,c,type,catId)=>{
+  const cell=(r,c,type,catId,labs)=>{
     const f=(F[r]||[])[c],u=(U[r]||[])[c];const p=parseCell(f);CELLS[r+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,ord:j,seen:seenOf(r,c,amount),disp:null,row:r,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const desc=cellNotes(notes,noteKey(r,c,p.ok?labs:[labs,p.raw]),p.ok?p.terms:[num(u)]);
+    const mk=(amount,j,ro)=>txs.push({id:r+':'+c+':'+j,ord:j,seen:seenOf(r,c,amount),disp:null,row:r,amount,transaction_date:monthEnd(k),category_id:catId,type,payment_method:'מהגיליון',description:p.ok?(desc[j]||''):(desc[0]||''),is_recurring:false,readonly:!!ro});
     if(p.ok){p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)})}
     else{const v=num(u);if(v!==0)mk(v,0,true)}
   };
-  cats.forEach(ct=>{for(let c=4;c<16;c++)cell(ct.row,c,ct.type,ct.id)});
+  cats.forEach(ct=>{for(let c=4;c<16;c++)cell(ct.row,c,ct.type,ct.id,ct.lab)});
   // accounts
   const hr=F2.findIndex(r=>(r||[]).some((x,i)=>i===12&&String(x).trim()==='ריכוז חסכונות'));
   const accounts=[];
@@ -140,7 +169,8 @@ function build(F,U,F2,U2){
   const more=accounts.find(a=>a.institution==='More')||accounts[0];
   // savings row
   for(let c=4;c<16;c++){const f=(F[L.savRow]||[])[c],u=(U[L.savRow]||[])[c];const p=parseCell(f);CELLS[L.savRow+':'+c]=p;const k=colMonth(c);
-    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,ord:j,seen:seenOf(L.savRow,c,amount),disp:null,row:L.savRow,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:'',is_recurring:false,readonly:!!ro});
+    const desc=cellNotes(notes,noteKey(L.savRow,c,p.ok?null:[null,p.raw]),p.ok?p.terms:[num(u)]);
+    const mk=(amount,j,ro)=>txs.push({id:L.savRow+':'+c+':'+j,ord:j,seen:seenOf(L.savRow,c,amount),disp:null,row:L.savRow,amount,transaction_date:monthEnd(k),category_id:null,account_id:more&&more.id,type:'saving',payment_method:'מהגיליון',description:p.ok?(desc[j]||''):(desc[0]||''),is_recurring:false,readonly:!!ro});
     if(p.ok)p.terms.forEach((t,j)=>{if(t!==0)mk(t,j)});else{const v=num(u);if(v!==0)mk(v,0,true)}}
   // recurring (fixed list in the balance tab, cols E:H)
   const rec=[];let rg='';
@@ -182,9 +212,12 @@ async function mutateMonthCell(row,col,expectLab,fn){
   if(!p.ok)throw new Error('התא '+addr+' מכיל נוסחה מורכבת, ערוך אותו ישירות בגיליון');
   const before=num(cur.u);
   if(Math.abs(before-sumT(p.terms))>0.005)throw new Error('סכום התא '+addr+' לא תואם את הנוסחה');
-  let terms=fn(p.terms.slice());
+  const key=noteKey(row,col,expectLab);
+  const notes=cellNotes(noteStore(),key,p.terms);
+  const hadNotes=notes.some(Boolean);
+  let terms=fn(p.terms.slice(),notes);
   if(!terms)throw new Error('לא נמצא הסכום בתא '+addr+' (ייתכן שנערך בגיליון), רענן');
-  if(p.terms.length&&p.terms.every(t=>t===0)&&p.terms.length===1)terms=terms.filter((t,i)=>!(i===0&&p.terms[0]===0&&terms.length>1));
+  if(p.terms.length===1&&p.terms[0]===0&&terms.length>1){terms.shift();notes.shift()}
   const raw=buildCell(terms,p.plain);
   const expected=r2(before+sumT(terms)-sumT(p.terms));
   await putCell(A1(T1,addr),raw);
@@ -193,7 +226,12 @@ async function mutateMonthCell(row,col,expectLab,fn){
     try{await putCell(A1(T1,addr),cur.f===undefined?'':cur.f)}catch(_){}
     throw new Error('האימות נכשל בתא '+addr+' (המצופה '+expected+', בפועל '+num(aft.u)+'). התא שוחזר');
   }
-  return{addr,from:cur.f,to:raw,total:num(aft.u)};
+  const verified=parseCell(aft.f);
+  if(hadNotes||notes.some(Boolean)){
+    if(!verified.ok||!sameTerms(verified.terms,terms))throw new Error('הסכום נקלט אך סדר התנועות השתנה; ההערה לא שויכה');
+    return saveVerifiedNotes(key,terms,notes);
+  }
+  return true;
 }
 async function writeBalance(a){
   const addr='M'+(a.row+1);
@@ -210,7 +248,7 @@ async function writeBalance(a){
 
 /* ---------- diff local edits against the sheet snapshot and push them ---------- */
 function planOps(){
-  const A=SNAP,B=DB,ops=[];
+  const A=SNAP,B=DB,ops=[],notes=[];
   const j=x=>JSON.stringify(x);
   if(j(A.categories)!==j(B.categories)||j(A.recurring)!==j(B.recurring)||A.accounts.length!==B.accounts.length||
      A.accounts.some((a,i)=>{const b=B.accounts[i];return !b||a.id!==b.id||a.name!==b.name||a.institution!==b.institution||a.kind!==b.kind}))
@@ -218,28 +256,46 @@ function planOps(){
   const ma=new Map(A.transactions.map(t=>[t.id,t])),mb=new Map(B.transactions.map(t=>[t.id,t]));
   const catOf=t=>t.type==='saving'?{row:LAY.savRow,lab:null}:B.categories.find(c=>c.id===t.category_id);
   const spot=t=>{const c=catOf(t);if(!c)throw new Error('בחר קטגוריה');const col=monthCol(t.transaction_date.slice(0,7));if(col<0)throw new Error('התאריך מחוץ לשנה בגיליון (מאי 2026 עד אפריל 2027)');return{row:c.row,col,lab:c.lab}};
-  const val=t=>t.type==='saving'?t.amount:t.amount;
   for(const [id,t] of ma){const n=mb.get(id);
     if(!n){if(t.readonly)return{readonly:true};ops.push({kind:'del',t});continue}
     if(t.amount!==n.amount||t.category_id!==n.category_id||t.type!==n.type||t.transaction_date.slice(0,7)!==n.transaction_date.slice(0,7)){
-      if(t.readonly)return{readonly:true};ops.push({kind:'edit',o:t,n})}}
+      if(t.readonly)return{readonly:true};ops.push({kind:'edit',o:t,n})}
+    else if((t.description||'')!==(n.description||''))notes.push({t,n})}
   for(const [id,t] of mb)if(!ma.has(id))ops.push({kind:'add',t});
   const bal=B.accounts.filter((a,i)=>num(a.balance)!==num(A.accounts[i].balance));
-  return{ops,bal,spot,val};
+  return{ops,bal,spot,notes};
+}
+function pushLocalNotes(pl){
+  for(const {t,n} of pl.notes){
+    const s=pl.spot(t),p=CELLS[s.row+':'+s.col];
+    const terms=t.readonly?[t.amount]:p.terms;
+    const key=noteKey(s.row,s.col,t.readonly?[s.lab,p.raw]:s.lab);
+    const notes=cellNotes(noteStore(),key,terms);
+    notes[t.ord]=n.description||'';saveCellNotes(key,terms,notes);
+  }
 }
 async function pushOps(pl){
-  const done=[];
+  let notesOK=true;
   const oldSpot=t=>{const c=t.type==='saving'?{row:LAY.savRow,lab:null}:SNAP.categories.find(c=>c.id===t.category_id);const col=monthCol(t.transaction_date.slice(0,7));return{row:c.row,col,lab:c.lab}};
+  const atOld=(s,t,edit)=>(ts,ns)=>{
+    const prev=CELLS[s.row+':'+s.col];
+    if(!prev?.ok||!sameTerms(prev.terms,ts)||ts[t.ord]!==t.amount)throw new Error('התנועות בתא השתנו, רענן ונסה שוב');
+    if(edit){ts[t.ord]=edit.amount;ns[t.ord]=edit.description||''}
+    else{ts.splice(t.ord,1);ns.splice(t.ord,1)}
+    return ts;
+  };
+  const append=t=>(ts,ns)=>{ts.push(t.amount);ns.push(t.description||'');return ts};
   for(const op of pl.ops){
-    if(op.kind==='add'){const s=pl.spot(op.t);await mutateMonthCell(s.row,s.col,s.lab,ts=>ts.concat([op.t.amount]))}
-    else if(op.kind==='del'){const s=oldSpot(op.t);await mutateMonthCell(s.row,s.col,s.lab,ts=>removeTerm(ts,op.t.amount))}
+    let ok;
+    if(op.kind==='add'){const s=pl.spot(op.t);ok=await mutateMonthCell(s.row,s.col,s.lab,append(op.t))}
+    else if(op.kind==='del'){const s=oldSpot(op.t);ok=await mutateMonthCell(s.row,s.col,s.lab,atOld(s,op.t))}
     else{const so=oldSpot(op.o),sn=pl.spot(op.n);
-      if(so.row===sn.row&&so.col===sn.col)await mutateMonthCell(so.row,so.col,so.lab,ts=>replaceTerm(ts,op.o.amount,op.n.amount));
-      else{await mutateMonthCell(so.row,so.col,so.lab,ts=>removeTerm(ts,op.o.amount));await mutateMonthCell(sn.row,sn.col,sn.lab,ts=>ts.concat([op.n.amount]))}}
-    done.push(op);
+      if(so.row===sn.row&&so.col===sn.col)ok=await mutateMonthCell(so.row,so.col,so.lab,atOld(so,op.o,op.n));
+      else{const removed=await mutateMonthCell(so.row,so.col,so.lab,atOld(so,op.o));ok=await mutateMonthCell(sn.row,sn.col,sn.lab,append(op.n));ok=ok&&removed}}
+    notesOK=notesOK&&ok;
   }
   for(const a of pl.bal)await writeBalance(a);
-  return done.length+pl.bal.length;
+  return notesOK;
 }
 function overlay(on,msg){let o=document.getElementById('syncov');
   if(!on){o&&o.remove();return}
@@ -253,7 +309,18 @@ async function syncNow(){
     const pl=planOps();
     if(pl.structure){toast('שינוי הקטגוריות, החשבונות והקבועות נעשה ישירות בגיליון')}
     else if(pl.readonly){toast('תנועה זו מבוססת על נוסחה מורכבת, ערוך אותה בגיליון')}
-    else if(pl.ops.length||pl.bal.length){const n=await pushOps(pl);toast('הגיליון עודכן ואומת ('+n+')')}
+    else{
+      if(pl.notes.length){
+        try{pushLocalNotes(pl);toast('ההערה נשמרה במכשיר הזה')}catch(e){
+          for(const {t,n} of pl.notes)n.description=t.description;
+          toast('לא ניתן לשמור את ההערה במכשיר הזה',6000);console.error(e);
+        }
+        if(!pl.ops.length&&!pl.bal.length){
+          SNAP=JSON.parse(JSON.stringify(DB));BUSY=false;overlay(false);if(!S.locked)render();return;
+        }
+      }
+      if(pl.ops.length||pl.bal.length){const ok=await pushOps(pl);if(ok)toast('הגיליון עודכן ואומת ('+(pl.ops.length+pl.bal.length)+')')}
+    }
   }catch(e){toast('לא נשמר בגיליון: '+e.message,6000);console.error(e)}
   try{await loadSheet()}catch(e){toast(e.message)}
   BUSY=false;overlay(false);if(!S.locked)render();
@@ -316,7 +383,7 @@ window.openSettings=function(){
   <button class="btn sec2" id="g-set">החלף גיליון</button>
   <button class="btn sec2" id="g-test">${c.sheetId===SHEET_TEST?'חזרה לגיליון המקורי':'מעבר לעותק הבדיקה (TEST)'}</button>
   <button class="btn danger" id="g-out">התנתקות</button>
-  <div class="note" style="margin-top:14px">הוספה, עריכה ומחיקה של תנועות נכתבות לגיליון כחיבור או חיסור בתוך הנוסחה של החודש (כמו שאתה עושה ידנית), ואז נקראות מחדש ונבדקות. שינויי קטגוריות, חשבונות וקבועות נעשים בגיליון עצמו.</div>`,s=>{
+  <div class="note" style="margin-top:14px">הוספה, עריכה ומחיקה של תנועות נכתבות לגיליון כחיבור או חיסור בתוך הנוסחה של החודש (כמו שאתה עושה ידנית), ואז נקראות מחדש ונבדקות. הערות נשמרות רק במכשיר הזה ולא נשלחות לגיליון. שינויי קטגוריות, חשבונות וקבועות נעשים בגיליון עצמו.</div>`,s=>{
     $('#g-ref').onclick=()=>{closeSheet();refresh()};
     $('#g-open').onclick=()=>window.open('https://docs.google.com/spreadsheets/d/'+c.sheetId+'/edit','_blank');
     $('#g-exp').onclick=doExport;

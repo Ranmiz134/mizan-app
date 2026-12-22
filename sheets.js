@@ -104,7 +104,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-12-22.2';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-12-22.3';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -176,10 +176,14 @@ function queueNote(sid,key,terms,notes,previous,prior){
 function migrateNotes(s,g,original){
   if(g.migrated)return;
   for(const [key,entry] of Object.entries(original||{})){
-    if(g.cells[key]||!entry.notes.some(Boolean))continue;
+    if(!entry.notes.some(Boolean))continue;
+    const prior=g.cells[key],terms=prior?.terms||entry.terms;
+    if(prior&&!sameTerms(entry.terms,terms))continue; // preserve the older local copy, but do not guess
     const id=recordRev(s),rev='0000000000000000:'+id.split(':')[1];
-    const item={terms:entry.terms,shape:rev,notes:entry.terms.map((_,i)=>[entry.notes[i]?rev:'',entry.notes[i]||''])};
-    g.cells[key]=item;g.out[id]={key,entry:item};
+    const item={terms,shape:prior?.shape||rev,notes:terms.map((_,i)=>[entry.notes[i]?rev:'',entry.notes[i]||''])};
+    const merged=mergeRecord(prior,item);
+    if(prior&&JSON.stringify(prior)===JSON.stringify(merged))continue;
+    g.cells[key]=merged;g.out[id]={key,entry:item};
   }
   g.migrated=true;
 }

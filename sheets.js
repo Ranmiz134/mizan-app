@@ -104,7 +104,7 @@ function layout(F){
   if([incHdr,incEnd,expHdr,expEnd,savRow].some(x=>x<0))throw new Error('מבנה הגיליון השתנה (לא נמצאו כל הקטגוריות)');
   return{hdr,incHdr,incEnd,expHdr,expEnd,savRow};
 }
-const BUILD='2026-12-22.4';window.MIZAN_BUILD=BUILD;
+const BUILD='2026-12-22.5';window.MIZAN_BUILD=BUILD;
 const CACHE_KEY='mizan.cache.v1',LIVE_KEY='mizan.live.v1';
 const SEEN_KEY='mizan.seen.v1';
 let SEENMAP=null,SEENNEW=null,SEENCNT=null;
@@ -550,7 +550,7 @@ window.openSettings=function(){
   });
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt0=Date.now();else if(SM&&hiddenAt0&&Date.now()-hiddenAt0>8000)refresh(true)});
-window.__sm={get on(){return SM},set token(t){TOK=t;TOKEXP=Date.now()+3e6},enter:async()=>{SM=true;await loadSheet();S.locked=false;start()},loadSheet,syncNow,build};
+window.__sm={get on(){return SM},get insightScope(){return SM?cfg().sheetId:null},set token(t){TOK=t;TOKEXP=Date.now()+3e6},enter:async()=>{SM=true;await loadSheet();S.locked=false;start()},loadSheet,syncNow,build};
 function instantStart(){
   try{
     if(localStorage.getItem(LIVE_KEY)!=='1')return false;

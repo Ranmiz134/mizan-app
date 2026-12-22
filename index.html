@@ -216,6 +216,40 @@ body:has(#stalebn) #app{padding-top:calc(48px + env(safe-area-inset-top))}
 @media(max-width:360px){.accbtns{gap:5px}.accbtns .btn{font-size:12px}.accbtns .mv{gap:3px}.accbtns .mv .btn{width:32px}.summary small{font-size:11px}.kpi{padding-inline:11px}.row .amt{font-size:14px}}
 @media(hover:hover){.row:hover,.legend button:hover,.month button:hover,.icon-btn:hover,.nav button:hover{background:#f0effd}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.month button{display:grid;place-items:center}
+.month button svg{width:20px;height:20px;display:block}
+.insight-card{padding:15px 16px 6px}
+.insight-card .sec{margin:0 0 5px}
+.insight-line{display:grid;grid-template-columns:38px minmax(0,1fr) 17px;align-items:center;gap:11px;width:100%;padding:10px 1px;text-align:start}
+.insight-line+.insight-line{border-top:1px solid var(--line)}
+.insight-line:hover{background:#fafaff}
+.insight-symbol{display:grid;place-items:center;width:38px;height:38px;border-radius:12px}
+.insight-symbol svg{width:19px;height:19px}
+.insight-symbol.warn{color:#8c500a;background:#fff3d8}.insight-symbol.rise{color:var(--red);background:var(--red-bg)}.insight-symbol.fall{color:var(--green);background:var(--green-bg)}
+.insight-copy{display:flex;flex-direction:column;line-height:1.35;gap:2px;min-width:0;overflow-wrap:anywhere}
+.insight-kind{color:var(--mute);font-size:11px;font-weight:800}
+.insight-copy b{font-size:15px;font-weight:800;text-align:start}
+.insight-copy small{font-size:12px;color:var(--mute)}
+.insight-chevron{color:var(--mute);display:grid;place-items:center}
+.insight-chevron svg{width:16px;height:16px;transform:scaleX(-1)}
+.insight-dialog.sheet-bg{position:fixed;inset:auto 0 0;display:block;margin:0 auto;padding:0;border:0;width:min(100%,560px);max-width:100%;max-height:88dvh;border-radius:24px 24px 0 0;background:var(--card);color:var(--ink);box-shadow:0 12px 48px #17123945}
+.insight-dialog:not([open]){display:none}
+.insight-dialog::backdrop{background:#0f172a73}
+.insight-panel{padding:17px 19px calc(16px + env(safe-area-inset-bottom))}
+.insight-panel h2,.insight-panel h3{overflow-wrap:anywhere}
+.insight-panel h2{font-size:21px;text-align:start}.insight-panel h3{font-size:15px}
+.insight-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.insight-head .icon-btn{flex:none;font-size:23px}
+.insight-panel p{font-size:14px;color:var(--mute);margin:9px 0 14px}
+.insight-panel details{border-top:1px solid var(--line);padding:8px 0}
+.insight-panel summary{cursor:pointer;font-size:14px;font-weight:700;padding:5px 0}
+.insight-panel summary bdi{float:inline-end}
+.insight-panel ul{margin:6px 0 8px;padding:0;list-style:none}
+.insight-panel li{display:flex;align-items:baseline;gap:8px;padding:8px;background:var(--bg);border-radius:8px;margin-bottom:4px;font-size:14px}
+.insight-panel li span{flex:1;overflow-wrap:anywhere;min-width:0;text-align:start}
+.insight-panel li small{color:var(--mute);white-space:nowrap}
+.insight-panel li bdi{font-weight:800;white-space:nowrap}
+@media(min-width:760px){.insight-dialog.sheet-bg{inset:0;margin:auto;border-radius:24px}}
 </style>
 </head>
 <body>
@@ -298,7 +332,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
 function start(){S.month=mkey(todayStr());S.tab=(DB.fresh&&!DB.transactions.length)?'home':S.tab;render()}
 
 /* ---------- shell ---------- */
-const SVG_ICONS={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',tx:'<path d="M7 4H4v16h16v-3M4 8h15m-3-3 3 3-3 3M20 15H5m3-3-3 3 3 3"/>',sav:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 9V7l13-4 2 3m3 6h-6a2 2 0 0 0 0 4h6"/><path d="M16 14h.01"/>',rec:'<path d="M20 11a8 8 0 0 0-14-5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14 5l2-2m0 4v-4h-4"/>',up:'<path d="M12 19V5m-5 5 5-5 5 5"/>',down:'<path d="M12 5v14m-5-5 5 5 5-5"/>',basket:'<path d="m3 10 2 10h14l2-10zM7 10l3-6m7 6-3-6m-6 9v4m4-4v4m4-4v4"/>',ticket:'<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM13 7v2m0 2v2m0 2v2"/>',vehicle:'<path d="m4 11 2-5h12l2 5M3 12l1-1h16l1 1v5H3zM5 17v2m14-2v2M7 14h1m8 0h1"/>',plus:'<path d="M12 5v14M5 12h14"/>',gear:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="white"/><circle cx="15" cy="17" r="2.5" fill="white"/>'};
+const SVG_ICONS={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',tx:'<path d="M7 4H4v16h16v-3M4 8h15m-3-3 3 3-3 3M20 15H5m3-3-3 3 3 3"/>',sav:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 9V7l13-4 2 3m3 6h-6a2 2 0 0 0 0 4h6"/><path d="M16 14h.01"/>',rec:'<path d="M20 11a8 8 0 0 0-14-5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14 5l2-2m0 4v-4h-4"/>',up:'<path d="M12 19V5m-5 5 5-5 5 5"/>',down:'<path d="M12 5v14m-5-5 5 5 5-5"/>',basket:'<path d="m3 10 2 10h14l2-10zM7 10l3-6m7 6-3-6m-6 9v4m4-4v4m4-4v4"/>',ticket:'<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM13 7v2m0 2v2m0 2v2"/>',vehicle:'<path d="m4 11 2-5h12l2 5M3 12l1-1h16l1 1v5H3zM5 17v2m14-2v2M7 14h1m8 0h1"/>',plus:'<path d="M12 5v14M5 12h14"/>',prev:'<path d="m9 5 7 7-7 7"/>',next:'<path d="m15 5-7 7 7 7"/>',alert:'<path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/>',gear:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="white"/><circle cx="15" cy="17" r="2.5" fill="white"/>'};
 const uiIcon=name=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[name]}</svg>`;
 function render(){
   if(S.locked)return;
@@ -312,13 +346,124 @@ function render(){
   bind[S.tab]&&bind[S.tab]();
 }
 const bind={};
-function monthBar(){return`<div class="month"><button id="mnext" aria-label="חודש הבא">›</button><b>${mlabel(S.month)}</b><button id="mprev" aria-label="חודש קודם">‹</button></div>`}
+function monthBar(){return`<div class="month"><button id="mprev" aria-label="חודש קודם">${uiIcon('prev')}</button><b>${mlabel(S.month)}</b><button id="mnext" aria-label="חודש הבא">${uiIcon('next')}</button></div>`}
 function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.sel=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.sel=null;render()}}
 const txTitle=t=>txLabel(t)+(t.description?'-'+t.description:'');
 function txRow(t){const ic=txIcon(t);const glyph=t.type==='income'?'up':t.type==='saving'?'sav':({'🏠':'home','🛒':'basket','🍿':'ticket','🍽️':'ticket','🚗':'vehicle'}[ic.i]||'down');const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
   const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):t.type==='income'&&t.amount<0?'-'+fmt(-t.amount):sign+fmt(t.amount);const refund=t.type==='expense'&&t.amount<0?' · החזר':t.type==='income'&&t.amount<0?' · ניכוי/החזר':'';
   return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${uiIcon(glyph)}</span><span class="mid"><b>${esc(txTitle(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
 function bindTxRows(){app.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>openTx(DB.transactions.find(t=>t.id===b.dataset.tx)))}
+
+/* ---------- read-only dashboard insights ---------- */
+const INSIGHT_KEY='mizan.insights.checked.v1';
+const insightText=t=>String(t??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+const namedSubscription=n=>n==='נטפליקס'||n==='netflix';
+const meaningfulNote=n=>n.length>=3&&/\p{L}/u.test(n)&&!['הוצאה','כללי','שונות','אשראי','מזומן','העברה'].includes(n);
+const cents=n=>Math.round(Number(n)*100);
+function dashboardInsights(db,selected,current,checked=new Set()){
+  if(selected>current)return [];
+  const categories=new Map(db.categories.map(c=>[c.id,c]));
+  const byMonth=new Map();
+  for(const tx of db.transactions){
+    if(tx.type!=='expense'||!Number.isFinite(tx.amount)||!tx.amount)continue;
+    const month=mkey(tx.transaction_date);
+    if(!byMonth.has(month))byMonth.set(month,[]);
+    byMonth.get(month).push(tx);
+  }
+  const recurring=new Set((db.recurring||[]).filter(r=>{
+    const c=categories.get(r.category_id);
+    return r.type==='expense'&&r.mode==='charge'&&c&&insightText(c.name)!==insightText(c.group)&&
+      insightText(c.name)===insightText(r.description)&&Number.isFinite(r.amount)&&r.amount>0;
+  }).map(r=>JSON.stringify([r.category_id,cents(r.amount)])));
+  const repeated=new Map();
+  for(const tx of byMonth.get(selected)||[]){
+    if(tx.amount<=0||tx.readonly)continue;
+    const c=categories.get(tx.category_id);
+    if(!c)continue;
+    const note=insightText(tx.description),name=insightText(c.name);
+    const dedicated=namedSubscription(name)||recurring.has(JSON.stringify([c.id,cents(tx.amount)]));
+    const sameService=dedicated&&(!note||note===name||(namedSubscription(name)&&namedSubscription(note)));
+    const tagged=!sameService&&meaningfulNote(note)&&note!==name;
+    // An unnamed amount needs a dedicated service row or an exact fixed-charge match.
+    if(!tagged&&!sameService)continue;
+    const label=tagged?tx.description.trim():c.name;
+    const key=JSON.stringify([c.id,cents(tx.amount),tagged?note:'']);
+    if(!repeated.has(key))repeated.set(key,{label,category:c,amount:tx.amount,entries:[]});
+    repeated.get(key).entries.push(tx);
+  }
+  const duplicates=[];
+  for(const item of repeated.values()){
+    if(item.entries.length<2)continue;
+    // Store only local review markers, not the text of notes or category names.
+    const key=JSON.stringify([selected,item.category.id,cents(item.amount),item.entries.map(t=>String(t.id)).sort()]);
+    if(!checked.has(key))duplicates.push({...item,kind:'duplicate',key,month:selected});
+  }
+  duplicates.sort((a,b)=>b.entries.length-a.entries.length||b.amount-a.amount);
+  const target=selected===current?shiftM(current,-1):selected;
+  const months=[target,...[1,2,3].map(i=>shiftM(target,-i))];
+  const comparisons=[];
+  // Skip the comparison when any of the four closed months has no recorded expenses.
+  if(months.every(month=>byMonth.has(month))){
+    const groups=new Map();
+    months.forEach((month,i)=>{
+      for(const tx of byMonth.get(month)){
+        const label=categories.get(tx.category_id)?.group||'אחר';
+        if(!groups.has(label))groups.set(label,months.map(k=>({month:k,total:0,entries:[]})));
+        const row=groups.get(label)[i];row.total+=cents(tx.amount);row.entries.push(tx);
+      }
+    });
+    for(const [label,periods] of groups){
+      const total=periods[0].total;
+      const average=Math.round(periods.slice(1).reduce((s,p)=>s+p.total,0)/3);
+      const delta=total-average;
+      if(average<=0||total<0||Math.abs(delta)<10000||Math.abs(delta)<average*.25)continue;
+      comparisons.push({kind:'change',label,periods,month:target,average:average/100,delta:delta/100});
+    }
+    comparisons.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.label.localeCompare(b.label,'he'));
+  }
+  return [...duplicates.slice(0,comparisons.length?2:3),...comparisons].slice(0,3);
+}
+function insightReviewKey(){return INSIGHT_KEY+':'+(window.__sm?.insightScope||'local')}
+function checkedInsights(){
+  try{const saved=JSON.parse(localStorage.getItem(insightReviewKey())||'[]');return new Set(Array.isArray(saved)?saved:[])}catch(_){return new Set()}
+}
+function dashboardInsightsView(){
+  const insights=dashboardInsights(DB,S.month,mkey(todayStr()),checkedInsights());
+  if(!insights.length)return '';
+  return `<section class="card insight-card" aria-labelledby="insight-heading"><div class="sec"><h2 id="insight-heading">מה השתנה החודש?</h2></div>${insights.map((i,k)=>{
+    const dup=i.kind==='duplicate';
+    const kind=dup?'שווה לבדוק':i.delta>0?'יותר הוצאות':'פחות הוצאות';
+    const detail=dup?`נרשם ${i.entries.length} פעמים בחודש · <bdi>${fmt(i.amount)}</bdi> בכל פעם`:
+      `${mlabel(i.month)}: ${i.delta>0?'עלייה':'ירידה'} של <bdi>${fmt(Math.abs(i.delta))}</bdi> מול ממוצע 3 החודשים הקודמים`;
+    return `<button type="button" class="insight-line" data-insight="${k}" aria-haspopup="dialog"><span class="insight-symbol ${dup?'warn':i.delta>0?'rise':'fall'}" aria-hidden="true">${uiIcon(dup?'alert':i.delta>0?'up':'down')}</span><span class="insight-copy"><span class="insight-kind">${kind}</span><b dir="auto">${esc(i.label)}</b><small>${detail}</small></span><span class="insight-chevron" aria-hidden="true">${uiIcon('prev')}</span></button>`;
+  }).join('')}</section>`;
+}
+function insightEntry(t,n){
+  const name=t.description||cat(t.category_id)?.name||'אחר';
+  return `<li><span dir="auto">${esc(name)}</span>${n==null?'':`<small>רשומה ${n}</small>`}<bdi>${fmt(t.amount)}</bdi></li>`;
+}
+function openInsight(i,button){
+  const dup=i.kind==='duplicate';
+  const details=dup?`<p>אלה רשומות דומות באותו חודש. זו לא הוכחה לחיוב כפול. הגיליון לא משתנה.</p><h3>${mlabel(i.month)}</h3><ul>${i.entries.map((t,n)=>insightEntry(t,n+1)).join('')}</ul>`:
+    `<p>${mlabel(i.month)} לעומת ממוצע שלושת החודשים הסגורים שלפניו, לפי ההוצאות וההחזרים שנרשמו בקטגוריה.</p><p>ממוצע להשוואה: <bdi>${fmt(i.average)}</bdi></p>${i.periods.map((p,n)=>`<details ${n===0?'open':''}><summary>${mlabel(p.month)} <bdi>${fmt(p.total/100)}</bdi></summary>${p.entries.length?`<ul>${p.entries.map(t=>insightEntry(t)).join('')}</ul>`:'<p>לא נרשמו הוצאות בקטגוריה.</p>'}</details>`).join('')}`;
+  const d=document.createElement('dialog');
+  d.className='insight-dialog sheet-bg';d.setAttribute('aria-labelledby','insight-detail-title');
+  d.innerHTML=`<div class="insight-panel"><div class="insight-head"><h2 id="insight-detail-title" dir="auto">${esc(i.label)}</h2><button type="button" class="icon-btn" aria-label="סגירה" autofocus>×</button></div>${details}${dup?'<button type="button" class="btn sec2" data-checked>בדקתי</button>':''}</div>`;
+  d.addEventListener('close',()=>{d.remove();if(button.isConnected)button.focus({preventScroll:true})},{once:true});
+  d.querySelector('.icon-btn').onclick=()=>d.close();
+  d.addEventListener('click',e=>{if(e.target===d)d.close()});
+  if(dup)d.querySelector('[data-checked]').onclick=()=>{
+    const checked=checkedInsights();checked.add(i.key);
+    try{localStorage.setItem(insightReviewKey(),JSON.stringify([...checked].slice(-400)))}catch(_){toast('לא ניתן לשמור את סימון הבדיקה במכשיר הזה');return}
+    d.close();render();const focus=$('.insight-line')||$('#mprev');if(focus)focus.focus({preventScroll:true});
+  };
+  document.body.appendChild(d);d.showModal();
+}
+function bindInsights(){
+  const buttons=app.querySelectorAll('[data-insight]');if(!buttons.length)return;
+  const insights=dashboardInsights(DB,S.month,mkey(todayStr()),checkedInsights());
+  buttons.forEach((button,i)=>{button.onclick=()=>openInsight(insights[i],button)});
+}
 
 /* ---------- home ---------- */
 function groupsFor(k){const m=monthTx(k).filter(t=>t.type==='expense');const g={};m.forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';g[n]=g[n]||{name:n,v:0,color:c?c.color:'#94a3b8'};g[n].v+=t.amount});return Object.values(g).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
@@ -335,6 +480,7 @@ function vHome(){
   return`${monthBar()}
   <div class="kpis"><div class="kpi net wide"><small>מאזן חודשי נטו</small><b class="${t.net>=0?'pos':'neg'}">${fmt(t.net)}</b>${t.sav?`<small style="margin:6px 0 0">אחרי חיסכון (${fmt(t.sav)}): <b style="font-size:15px" class="${t.after>=0?'pos':'neg'}">${fmt(t.after)}</b></small>`:''}</div>
   <div class="kpi"><small>סה"כ הכנסות</small><b class="pos">${fmt(t.inc)}</b></div><div class="kpi"><small>סה"כ הוצאות</small><b class="neg">${fmt(t.exp)}</b></div></div>
+  ${dashboardInsightsView()}
   <div class="home-charts"><div class="card"><div class="sec" style="margin-top:0"><h2>הוצאות לפי קטגוריה</h2></div>
   ${gs.length?`<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 180 180" id="dsvg">${donutPaths(gs,tot)}</svg><div class="mid"><small>${sel?esc(sel.name):'סה"כ'}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}%</small>`:''}</div></div>
   <div class="legend">${gs.map((g,i)=>{const op=S.open&&S.open[g.name];const subs=op?subsFor(S.month,g.name):[];return`<div class="lg"><div class="lgrow"><button data-g="${i}" class="${S.sel===i?'on':''}"><i class="dot" style="background:${PALETTE[i%PALETTE.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button><button class="arr ${op?'open':''}" data-a="${esc(g.name)}" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button></div>${op?`<div class="subs">${subs.map(x=>`<div class="sub"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span></div>`).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>'}</div>`:''}</div>`}).join('')}</div></div>`:'<div class="empty">אין הוצאות בחודש הזה</div>'}</div>
@@ -343,7 +489,7 @@ function vHome(){
   <div class="sec"><h2>תנועות אחרונות</h2><button class="link" id="all">כל התנועות ›</button></div>
   <div class="card" style="padding:4px 16px">${recent.length?recent.map(txRow).join(''):'<div class="empty">עדיין אין תנועות. לחץ על + כדי להוסיף.</div>'}</div>
   ${DB.fresh&&!DB.transactions.length?'<div class="note">התחלת מאפס. אם יש לך קובץ נתונים (מהגיליון), אפשר לייבא אותו דרך ⚙️ הגדרות.</div>':''}`}
-bind.home=()=>{bindMonth();bindTxRows();$('#all').onclick=()=>{S.tab='tx';S.f.month=S.month;render()};
+bind.home=()=>{bindMonth();bindInsights();bindTxRows();$('#all').onclick=()=>{S.tab='tx';S.f.month=S.month;render()};
   const pick=i=>{S.sel=S.sel===i?null:i;render()};app.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>pick(+e.dataset.g));app.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{S.open=S.open||{};S.open[e.dataset.a]=!S.open[e.dataset.a];render()})};
 
 /* ---------- transactions ---------- */

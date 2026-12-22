@@ -2,8 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5fb">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -129,6 +129,93 @@ input:focus,select:focus,textarea:focus{border-color:var(--indigo)}
 .note{background:var(--indigo-bg);color:#3730a3;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5;margin-bottom:12px}
 textarea{min-height:90px;resize:vertical}
 .hide{display:none!important}
+/* Presentation layer: financial hierarchy, RTL layout and comfortable touch targets. */
+:root{--bg:#f4f5fb;--card:#fff;--ink:#18213a;--mute:#52617c;--line:#e1e5ef;--green:#08734f;--green-bg:#e6f7ef;--red:#b92f47;--red-bg:#fff0f2;--indigo:#4338ca;--indigo-bg:#eeedff;--shadow:0 1px 2px #20265006,0 10px 32px #3237690b;--r:20px}
+body{background:radial-gradient(ellipse at 100% 0,#e8e7ff 0,transparent 44%) var(--bg);background-attachment:fixed}
+#app{max-width:1160px;padding-inline:clamp(14px,4vw,36px);padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+.top{padding:calc(18px + env(safe-area-inset-top)) 0 14px;gap:10px}
+.top .brand{display:flex;align-items:center;gap:11px}
+.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#26205d;color:#fff;font-size:20px;box-shadow:0 4px 9px #26205d23}
+.top h1{font-size:24px;letter-spacing:-.55px;line-height:1.2}
+.icon-btn{width:44px;height:44px;display:grid;place-items:center;color:#5147a7;border:1px solid var(--line)}
+.icon-btn svg,.nav svg,.fab svg{display:block;width:22px;height:22px}
+.month{justify-content:space-between;background:#fafaff;border:1px solid var(--line);border-radius:16px;gap:4px;padding:3px 4px;margin:2px 0 12px}
+.month button{width:44px;height:44px;border-radius:12px;background:transparent;box-shadow:none;color:var(--indigo);font-size:25px;line-height:1}
+.month b{min-width:0;font-size:15px;font-weight:800}
+.card,.kpi{border:1px solid var(--line)}
+.kpis{gap:10px;margin-bottom:14px}
+.kpi{padding:14px 16px;min-width:0}
+.kpi:not(.net) small{font-weight:650}
+.kpi b,.networth b,.row .amt,.acc .bal,.summary b,.legend span.v{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.kpi.net{min-height:118px;background:radial-gradient(circle at 3% 5%,#4b3a93 0,transparent 57%),linear-gradient(115deg,#20204a,#332773);color:white;border:0;padding:17px 19px 15px;box-shadow:0 8px 22px #2b215729}
+.kpi.net b{line-height:1.08;font-size:clamp(30px,8vw,42px)}
+.kpi.net b.pos{color:#bff8dd}.kpi.net b.neg{color:#ffb9c6}.kpi.net small{color:#eeecff;font-weight:550}
+.kpi:not(.net) b{font-size:clamp(22px,5.6vw,29px)}
+.sec h2{color:var(--ink);font-size:17px;font-weight:800}
+.home-charts .card{padding:16px}
+.donut-wrap{column-gap:12px;row-gap:10px}
+.donut{width:138px;height:138px}
+.legend{min-width:min(100%,170px)}
+.legend button{min-height:36px}
+.legend span.n,.sub .n{min-width:0;overflow-wrap:anywhere}
+.legend span.v,.sub .v{white-space:nowrap}
+.bars{height:122px;gap:5px}
+.bars .pair{height:88px}
+.bars .col.cur small{background:var(--indigo-bg);color:var(--indigo);padding:1px 5px;border-radius:6px}
+.row{min-height:62px;border-color:#e9ebf3;gap:10px}
+.row .mid b{font-weight:730;line-height:1.3;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.row .mid small{display:block;margin-top:3px;line-height:1.25}
+.row .amt{align-self:center}
+.row .ic svg,.acc .ic svg{width:21px;height:21px}
+.sheet #cc{max-height:152px!important}
+.ic{border-radius:14px}
+.tx-list{padding-block:5px;margin-top:12px}
+.daytitle{margin:10px 0 0;padding:8px 0 5px;color:#596780;font-weight:750;border-top:1px solid var(--line)}
+.daytitle:first-child{border-top:0;margin-top:0}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:8px;padding:13px 8px}
+.summary>div+div{border-inline-start:1px solid var(--line)}
+.summary small{color:var(--mute);font-size:12px}
+.summary b{font-size:clamp(15px,4.1vw,20px);line-height:1.45;display:inline-block;direction:ltr}
+.networth{background:linear-gradient(120deg,#251e58,#3e2e81 75%,#514298);box-shadow:0 8px 22px #30236929}
+.acc .mid{min-width:0;overflow-wrap:anywhere}
+.accbtns .btn{min-height:44px;min-width:0;padding-inline:5px}
+.accbtns .mv .btn{width:38px;flex:none}
+.fab{display:grid;place-items:center;background:#4338ca;width:58px;height:58px;bottom:calc(23px + env(safe-area-inset-bottom));z-index:31;box-shadow:0 6px 18px #4338ca55;border:3px solid #fff}
+.fab svg{width:29px;height:29px}
+.nav{border-top:1px solid var(--line);box-shadow:0 -5px 22px #2829570d;background:#fffffff2}
+.nav div{grid-template-columns:1fr 1fr 64px 1fr 1fr;padding:4px 7px 5px;gap:2px}
+.nav button{min-width:0;min-height:49px;justify-content:center;gap:3px;padding:4px 1px;border-radius:13px;font-size:11px;line-height:1.1}
+.nav button.on{background:#eeedff;color:#352aa7;font-weight:800}
+.btn,.chip,.icon-btn,.month button,.nav button,.fab{touch-action:manipulation}
+:focus-visible{outline:3px solid #7264e1;outline-offset:3px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0}
+.sheet{max-width:620px;max-height:92dvh;background:#f7f7fc}
+.sheet h2{font-size:21px}
+.lock{max-width:470px}
+.lock .logo{background:linear-gradient(140deg,#24204c,#514098)}
+body:has(#stalebn) #app{padding-top:calc(48px + env(safe-area-inset-top))}
+#stalebn{min-height:46px;min-height:calc(46px + env(safe-area-inset-top));padding-top:calc(9px + env(safe-area-inset-top))!important;padding-bottom:9px!important;background:#fff0ca!important;color:#654513!important;font-size:13px!important;border-bottom:1px solid #f4d98a!important}
+@media(min-width:760px){
+  .top{padding-block:26px 16px}
+  .month{width:260px;margin:0 0 14px}
+  .kpis{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:14px}
+  .kpi.wide{grid-column:auto}
+  .kpi{min-height:135px;display:flex;flex-direction:column;justify-content:center;padding:18px 22px}
+  .home-charts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+  .home-charts .card{min-width:0;padding:20px}
+  .donut{width:158px;height:158px}
+  .bar-card{display:flex;flex-direction:column}
+  .bar-card .bars{margin-block:auto}
+  .filters{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .nav{inset-inline-start:50%;inset-inline-end:auto;transform:translateX(50%);width:min(566px,calc(100% - 40px));bottom:13px;border:1px solid var(--line);border-radius:19px;padding:0;box-shadow:0 8px 24px #28295722}
+  .nav div{padding:5px;gap:4px}
+  .fab{bottom:33px}
+}
+@media(min-width:1024px){.donut{width:174px;height:174px}.home-charts .card{padding:22px}.home-charts{gap:18px}.kpis{gap:18px}}
+@media(max-width:570px){.donut-wrap{flex-direction:column;align-items:stretch}.donut{align-self:center}.legend{width:100%;min-width:0}.legend span.n{overflow-wrap:normal}.sheet #cc{max-height:132px!important}}
+@media(max-width:360px){.accbtns{gap:5px}.accbtns .btn{font-size:12px}.accbtns .mv{gap:3px}.accbtns .mv .btn{width:32px}.summary small{font-size:11px}.kpi{padding-inline:11px}.row .amt{font-size:14px}}
+@media(hover:hover){.row:hover,.legend button:hover,.month button:hover,.icon-btn:hover,.nav button:hover{background:#f0effd}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -211,13 +298,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
 function start(){S.month=mkey(todayStr());S.tab=(DB.fresh&&!DB.transactions.length)?'home':S.tab;render()}
 
 /* ---------- shell ---------- */
+const SVG_ICONS={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',tx:'<path d="M7 4H4v16h16v-3M4 8h15m-3-3 3 3-3 3M20 15H5m3-3-3 3 3 3"/>',sav:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 9V7l13-4 2 3m3 6h-6a2 2 0 0 0 0 4h6"/><path d="M16 14h.01"/>',rec:'<path d="M20 11a8 8 0 0 0-14-5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14 5l2-2m0 4v-4h-4"/>',up:'<path d="M12 19V5m-5 5 5-5 5 5"/>',down:'<path d="M12 5v14m-5-5 5 5 5-5"/>',basket:'<path d="m3 10 2 10h14l2-10zM7 10l3-6m7 6-3-6m-6 9v4m4-4v4m4-4v4"/>',ticket:'<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM13 7v2m0 2v2m0 2v2"/>',vehicle:'<path d="m4 11 2-5h12l2 5M3 12l1-1h16l1 1v5H3zM5 17v2m14-2v2M7 14h1m8 0h1"/>',plus:'<path d="M12 5v14M5 12h14"/>',gear:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="white"/><circle cx="15" cy="17" r="2.5" fill="white"/>'};
+const uiIcon=name=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[name]}</svg>`;
 function render(){
   if(S.locked)return;
-  const tabs=[['home','ראשי','🏠'],['tx','תנועות','🧾'],null,['sav','חסכונות','🏦'],['rec','קבועות','🔁']];
+  const tabs=[['home','ראשי'],['tx','תנועות'],null,['sav','חסכונות'],['rec','קבועות']];
   const view={home:vHome,tx:vTx,sav:vSav,rec:vRec}[S.tab]();
-  app.innerHTML=`<div class="top"><h1>מאזן</h1><button class="icon-btn" id="gear" aria-label="הגדרות">⚙️</button></div>${view}
-  <button class="fab" id="fab" aria-label="הוספה מהירה">+</button>
-  <nav class="nav"><div>${tabs.map(t=>t?`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}"><span>${t[2]}</span>${t[1]}</button>`:'<i></i>').join('')}</div></nav>`;
+  app.innerHTML=`<div class="top"><h1 class="brand"><span class="brand-mark" aria-hidden="true">₪</span>מאזן</h1><button class="icon-btn" id="gear" aria-label="הגדרות">${uiIcon('gear')}</button></div>${view}
+  <button class="fab" id="fab" aria-label="הוספה מהירה">${uiIcon('plus')}</button>
+  <nav class="nav" aria-label="ניווט ראשי"><div>${tabs.map(t=>t?`<button data-tab="${t[0]}" class="${S.tab===t[0]?'on':''}" ${S.tab===t[0]?'aria-current="page"':''}>${uiIcon(t[0])}${t[1]}</button>`:'<i></i>').join('')}</div></nav>`;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;render();window.scrollTo(0,0)});
   $('#fab').onclick=()=>openTx();$('#gear').onclick=openSettings;
   bind[S.tab]&&bind[S.tab]();
@@ -226,9 +315,9 @@ const bind={};
 function monthBar(){return`<div class="month"><button id="mnext" aria-label="חודש הבא">›</button><b>${mlabel(S.month)}</b><button id="mprev" aria-label="חודש קודם">‹</button></div>`}
 function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.sel=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.sel=null;render()}}
 const txTitle=t=>txLabel(t)+(t.description?'-'+t.description:'');
-function txRow(t){const ic=txIcon(t);const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
+function txRow(t){const ic=txIcon(t);const glyph=t.type==='income'?'up':t.type==='saving'?'sav':({'🏠':'home','🛒':'basket','🍿':'ticket','🍽️':'ticket','🚗':'vehicle'}[ic.i]||'down');const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
   const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):t.type==='income'&&t.amount<0?'-'+fmt(-t.amount):sign+fmt(t.amount);const refund=t.type==='expense'&&t.amount<0?' · החזר':t.type==='income'&&t.amount<0?' · ניכוי/החזר':'';
-  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${ic.i}</span><span class="mid"><b>${esc(txTitle(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
+  return`<button class="row" data-tx="${esc(t.id)}"><span class="ic" style="background:${ic.c}22">${uiIcon(glyph)}</span><span class="mid"><b>${esc(txTitle(t))}</b><small>${esc(txLabel(t))}${t.payment_method?' · '+esc(t.payment_method):''}${refund}${t.is_recurring?' · קבוע':''}</small></span><span class="amt ${cls}">${amt}</span></button>`}
 function bindTxRows(){app.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>openTx(DB.transactions.find(t=>t.id===b.dataset.tx)))}
 
 /* ---------- home ---------- */
@@ -246,11 +335,11 @@ function vHome(){
   return`${monthBar()}
   <div class="kpis"><div class="kpi net wide"><small>מאזן חודשי נטו</small><b class="${t.net>=0?'pos':'neg'}">${fmt(t.net)}</b>${t.sav?`<small style="margin:6px 0 0">אחרי חיסכון (${fmt(t.sav)}): <b style="font-size:15px" class="${t.after>=0?'pos':'neg'}">${fmt(t.after)}</b></small>`:''}</div>
   <div class="kpi"><small>סה"כ הכנסות</small><b class="pos">${fmt(t.inc)}</b></div><div class="kpi"><small>סה"כ הוצאות</small><b class="neg">${fmt(t.exp)}</b></div></div>
-  <div class="card"><div class="sec" style="margin-top:0"><h2>הוצאות לפי קטגוריה</h2></div>
+  <div class="home-charts"><div class="card"><div class="sec" style="margin-top:0"><h2>הוצאות לפי קטגוריה</h2></div>
   ${gs.length?`<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 180 180" id="dsvg">${donutPaths(gs,tot)}</svg><div class="mid"><small>${sel?esc(sel.name):'סה"כ'}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}%</small>`:''}</div></div>
   <div class="legend">${gs.map((g,i)=>{const op=S.open&&S.open[g.name];const subs=op?subsFor(S.month,g.name):[];return`<div class="lg"><div class="lgrow"><button data-g="${i}" class="${S.sel===i?'on':''}"><i class="dot" style="background:${PALETTE[i%PALETTE.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button><button class="arr ${op?'open':''}" data-a="${esc(g.name)}" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button></div>${op?`<div class="subs">${subs.map(x=>`<div class="sub"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span></div>`).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>'}</div>`:''}</div>`}).join('')}</div></div>`:'<div class="empty">אין הוצאות בחודש הזה</div>'}</div>
-  <div class="card"><div class="sec" style="margin-top:0"><h2>6 חודשים אחרונים</h2></div><div class="bars">${keys.map((k,i)=>`<div class="col ${k===S.month?'cur':''}"><div class="pair"><i style="height:${tt[i].inc/mx*100}%;background:var(--green)"></i><i style="height:${tt[i].exp/mx*100}%;background:var(--red)"></i></div><small>${MONTHS[+k.slice(5)-1].slice(0,3)}</small></div>`).join('')}</div>
-  <div style="display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mute);margin-top:8px"><span><i class="dot" style="background:var(--green);display:inline-block"></i> הכנסות</span><span><i class="dot" style="background:var(--red);display:inline-block"></i> הוצאות</span></div></div>
+  <div class="card bar-card"><div class="sec" style="margin-top:0"><h2>6 חודשים אחרונים</h2></div><div class="bars">${keys.map((k,i)=>`<div class="col ${k===S.month?'cur':''}"><div class="pair"><i style="height:${tt[i].inc/mx*100}%;background:var(--green)"></i><i style="height:${tt[i].exp/mx*100}%;background:var(--red)"></i></div><small>${MONTHS[+k.slice(5)-1].slice(0,3)}</small></div>`).join('')}</div>
+  <div style="display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mute);margin-top:8px"><span><i class="dot" style="background:var(--green);display:inline-block"></i> הכנסות</span><span><i class="dot" style="background:var(--red);display:inline-block"></i> הוצאות</span></div></div></div>
   <div class="sec"><h2>תנועות אחרונות</h2><button class="link" id="all">כל התנועות ›</button></div>
   <div class="card" style="padding:4px 16px">${recent.length?recent.map(txRow).join(''):'<div class="empty">עדיין אין תנועות. לחץ על + כדי להוסיף.</div>'}</div>
   ${DB.fresh&&!DB.transactions.length?'<div class="note">התחלת מאפס. אם יש לך קובץ נתונים (מהגיליון), אפשר לייבא אותו דרך ⚙️ הגדרות.</div>':''}`}
@@ -270,8 +359,8 @@ function vTx(){
   <select id="ft"><option value="all">הכל</option><option value="expense" ${f.type==='expense'?'selected':''}>הוצאות</option><option value="income" ${f.type==='income'?'selected':''}>הכנסות</option><option value="saving" ${f.type==='saving'?'selected':''}>חיסכון</option></select>
   <select id="fc"><option value="all">כל הקטגוריות</option>${cats.map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${esc(clabel(c))}</option>`).join('')}</select>
   <select id="fp"><option value="all">כל אמצעי התשלום</option>${PM.map(p=>`<option ${f.pm===p?'selected':''}>${p}</option>`).join('')}</select></div>
-  <div class="card" style="display:flex;justify-content:space-around;text-align:center;padding:12px"><div><small style="color:var(--mute)">הכנסות</small><br><b class="pos">${fmt(inc)}</b></div><div><small style="color:var(--mute)">הוצאות</small><br><b class="neg">${fmt(exp)}</b></div><div><small style="color:var(--mute)">${new Set(DB.transactions.map(t=>mkey(t.transaction_date))).size}/12 חודשים</small><br><b>${fmt(inc-exp)}</b></div></div>
-  ${list.length?html:'<div class="empty">לא נמצאו תנועות</div>'}${list.length>300?'<div class="empty">מוצגות 300 הראשונות. צמצם את הסינון.</div>':''}`}
+  <div class="card summary"><div><small>הכנסות</small><br><b class="pos">${fmt(inc)}</b></div><div><small>הוצאות</small><br><b class="neg">${fmt(exp)}</b></div><div><small>${new Set(DB.transactions.map(t=>mkey(t.transaction_date))).size}/12 חודשים</small><br><b>${fmt(inc-exp)}</b></div></div>
+  <div class="card tx-list">${list.length?html:'<div class="empty">לא נמצאו תנועות</div>'}</div>${list.length>300?'<div class="empty">מוצגות 300 הראשונות. צמצם את הסינון.</div>':''}`}
 bind.tx=()=>{bindTxRows();const f=S.f;
   const q=$('#q');q.oninput=()=>{f.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)};
   [['fm','month'],['ft','type'],['fc','cat'],['fp','pm']].forEach(([id,k])=>$('#'+id).onchange=e=>{f[k]=e.target.value;render()})};
@@ -285,7 +374,7 @@ function vSav(){
   const tot=sum(DB.accounts,a=>+a.balance||0),pen=sum(DB.accounts.filter(a=>a.kind==='pension'),a=>+a.balance||0);
   return`<div class="networth"><small>שווי נקי ללא פנסיה</small><b>${fmt(tot-pen)}</b><div class="sub"><span>שווי נקי כולל: ${fmt(tot)}</span><span>פנסיה: ${fmt(pen)}</span></div></div>
   <div class="sec"><h2>חשבונות וחסכונות</h2><button class="btn small" id="addacc">+ חשבון</button></div>
-  ${DB.accounts.length?accsOrdered().map((a,i,arr)=>`<div class="card"><div class="acc"><span class="ic" style="background:var(--indigo-bg)">${a.kind==='pension'?'👴':'🏦'}</span><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.institution)} · עודכן ${a.last_updated?a.last_updated.split('-').reverse().join('.'):'—'}</small></span><span class="bal ind">${fmt(a.balance)}</span></div>
+  ${DB.accounts.length?accsOrdered().map((a,i,arr)=>`<div class="card"><div class="acc"><span class="ic" style="background:var(--indigo-bg)">${uiIcon(a.kind==='pension'?'rec':'sav')}</span><span class="mid"><b>${esc(a.name)}</b><small>${esc(a.institution)} · עודכן ${a.last_updated?a.last_updated.split('-').reverse().join('.'):'—'}</small></span><span class="bal ind">${fmt(a.balance)}</span></div>
   <div class="accbtns"><button class="btn" data-upd="${a.id}">עדכון יתרה</button><button class="btn sec2" data-edit="${a.id}" style="max-width:90px">עריכה</button><span class="mv"><button class="btn sec2" data-mv="up" data-id="${a.id}" aria-label="הזז למעלה" ${i===0?'disabled':''}>▲</button><button class="btn sec2" data-mv="dn" data-id="${a.id}" aria-label="הזז למטה" ${i===arr.length-1?'disabled':''}>▼</button></span></div></div>`).join(''):'<div class="empty">אין חשבונות עדיין</div>'}`}
 bind.sav=()=>{$('#addacc').onclick=()=>openAcc();app.querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>openBal(acc(b.dataset.upd)));app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openAcc(acc(b.dataset.edit)));app.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>moveAcc(b.dataset.id,b.dataset.mv))};
 

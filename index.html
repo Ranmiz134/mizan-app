@@ -250,6 +250,20 @@ body:has(#stalebn) #app{padding-top:calc(48px + env(safe-area-inset-top))}
 .insight-panel li small{color:var(--mute);white-space:nowrap}
 .insight-panel li bdi{font-weight:800;white-space:nowrap}
 @media(min-width:760px){.insight-dialog.sheet-bg{inset:0;margin:auto;border-radius:24px}}
+/* Category chart: one card, two swipeable pages (expenses, income). */
+.chart-card{padding:16px 0 10px!important;overflow:hidden}
+.chart-vp{overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.chart-track{display:flex;align-items:flex-start;will-change:transform}
+.chart-page{flex:0 0 100%;min-width:0;padding-inline:16px}
+.chart-dots{display:flex;justify-content:center;margin-top:4px}
+.chart-dots button{width:34px;height:34px;display:grid;place-items:center;border-radius:99px}
+.chart-dots button i{width:7px;height:7px;border-radius:99px;background:#c3c7dc;transition:width .2s ease,background .2s ease}
+.chart-dots button.on i{width:20px;background:var(--indigo)}
+.chart-vp:focus-visible{outline:3px solid #7264e1;outline-offset:-3px;border-radius:14px}
+@media(min-width:760px){.chart-card{padding:20px 0 12px!important}.chart-page{padding-inline:20px}}
+@media(min-width:1024px){.chart-card{padding:22px 0 12px!important}.chart-page{padding-inline:22px}}
+@media(max-width:360px){.chart-page{padding-inline:12px}.chart-dots button{width:30px}}
+@media(prefers-reduced-motion:reduce){.chart-dots button i{transition:none}}
 </style>
 </head>
 <body>
@@ -292,7 +306,7 @@ function defaultDB(){
 }
 
 /* ---------- state ---------- */
-const S={tab:'home',month:mkey(todayStr()),sel:null,f:{q:'',month:'all',type:'all',cat:'all',pm:'all'},locked:true};
+const S={tab:'home',month:mkey(todayStr()),selE:null,selI:null,chartPage:0,f:{q:'',month:'all',type:'all',cat:'all',pm:'all'},locked:true};
 const cat=id=>DB.categories.find(c=>c.id===id);
 const acc=id=>DB.accounts.find(a=>a.id===id);
 function clabel(c){if(!c)return'—';const dup=DB.categories.filter(x=>x.name===c.name&&x.type===c.type).length>1;return dup&&c.group!==c.name?c.group+' · '+c.name:c.name}
@@ -347,7 +361,7 @@ function render(){
 }
 const bind={};
 function monthBar(){return`<div class="month"><button id="mprev" aria-label="חודש קודם">${uiIcon('prev')}</button><b>${mlabel(S.month)}</b><button id="mnext" aria-label="חודש הבא">${uiIcon('next')}</button></div>`}
-function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.sel=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.sel=null;render()}}
+function bindMonth(){$('#mprev').onclick=()=>{S.month=shiftM(S.month,-1);S.selE=null;S.selI=null;render()};$('#mnext').onclick=()=>{S.month=shiftM(S.month,1);S.selE=null;S.selI=null;render()}}
 const txTitle=t=>txLabel(t)+(t.description?'-'+t.description:'');
 function txRow(t){const ic=txIcon(t);const glyph=t.type==='income'?'up':t.type==='saving'?'sav':({'🏠':'home','🛒':'basket','🍿':'ticket','🍽️':'ticket','🚗':'vehicle'}[ic.i]||'down');const sign=t.type==='income'?'+':t.type==='expense'?'-':'';const cls=t.type==='income'?'pos':t.type==='expense'?'neg':'ind';
   const amt=t.type==='expense'&&t.amount<0?'+'+fmt(-t.amount):t.type==='income'&&t.amount<0?'-'+fmt(-t.amount):sign+fmt(t.amount);const refund=t.type==='expense'&&t.amount<0?' · החזר':t.type==='income'&&t.amount<0?' · ניכוי/החזר':'';
@@ -466,31 +480,110 @@ function bindInsights(){
 }
 
 /* ---------- home ---------- */
-function groupsFor(k){const m=monthTx(k).filter(t=>t.type==='expense');const g={};m.forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';g[n]=g[n]||{name:n,v:0,color:c?c.color:'#94a3b8'};g[n].v+=t.amount});return Object.values(g).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
-function donutPaths(gs,total){let a=0;const R=80,r=54,cx=90,cy=90;return gs.map((g,i)=>{const frac=g.v/total;let a2=a+frac*Math.PI*2;if(frac>.9999)a2=a+Math.PI*2-.0001;const p=n=>[cx+n*Math.cos(a),cy+n*Math.sin(a)],q=n=>[cx+n*Math.cos(a2),cy+n*Math.sin(a2)];const large=frac>.5?1:0;const A=p(R),B=q(R),C=q(r),D=p(r);
+function groupsFor(k,type){const m=monthTx(k).filter(t=>t.type===type);const g={};m.forEach(t=>{const c=cat(t.category_id);const n=type==='income'?(c?clabel(c):'אחר'):(c?c.group:'אחר');g[n]=g[n]||{name:n,v:0,color:c?c.color:'#94a3b8'};g[n].v+=t.amount});return Object.values(g).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)}
+function donutPaths(gs,total,selIdx,colors){let a=0;const R=80,r=54,cx=90,cy=90;return gs.map((g,i)=>{const frac=g.v/total;let a2=a+frac*Math.PI*2;if(frac>.9999)a2=a+Math.PI*2-.0001;const p=n=>[cx+n*Math.cos(a),cy+n*Math.sin(a)],q=n=>[cx+n*Math.cos(a2),cy+n*Math.sin(a2)];const large=frac>.5?1:0;const A=p(R),B=q(R),C=q(r),D=p(r);
   const d=`M${A[0]},${A[1]} A${R},${R} 0 ${large} 1 ${B[0]},${B[1]} L${C[0]},${C[1]} A${r},${r} 0 ${large} 0 ${D[0]},${D[1]} Z`;a=a2;
-  return`<path data-g="${i}" d="${d}" fill="${PALETTE[i%PALETTE.length]}" opacity="${S.sel==null||S.sel===i?1:.35}"/>`}).join('')}
+  return`<path data-g="${i}" d="${d}" fill="${colors[i%colors.length]}" opacity="${selIdx==null||selIdx===i?1:.35}"/>`}).join('')}
 const PALETTE=['#ef4444','#f97316','#f59e0b','#84cc16','#14b8a6','#0ea5e9','#6366f1','#a855f7','#ec4899','#64748b','#10b981','#e11d48','#eab308','#06b6d4'];
-function subsFor(k,gname){const g={};monthTx(k).filter(t=>t.type==='expense').forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';if(n!==gname)return;const nm=c?c.name:'אחר';g[nm]=(g[nm]||0)+t.amount});return Object.entries(g).map(([name,v])=>({name,v})).filter(x=>x.v!==0).sort((a,b)=>b.v-a.v)}
+function subsFor(k,gname,type){const g={};monthTx(k).filter(t=>t.type===type).forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';if(n!==gname)return;const nm=c?c.name:'אחר';g[nm]=(g[nm]||0)+t.amount});return Object.entries(g).map(([name,v])=>({name,v})).filter(x=>x.v!==0).sort((a,b)=>b.v-a.v)}
+const INCOME_PALETTE=['#0d9488','#16a34a','#0891b2','#65a30d','#14b8a6','#22c55e','#0284c7','#4ade80','#059669','#06b6d4','#84cc16','#0ea5e9','#10b981','#38bdf8'];
+function chartPage(type){
+  const inc=type==='income',colors=inc?INCOME_PALETTE:PALETTE;
+  const gs=groupsFor(S.month,type),tot=sum(gs,g=>g.v);
+  const selIdx=inc?S.selI:S.selE,sel=selIdx!=null&&gs[selIdx]?gs[selIdx]:null;
+  const title=inc?'הכנסות לפי קטגוריה':'הוצאות לפי קטגוריה';
+  const head=`<div class="sec" style="margin-top:0"><h2>${title}</h2></div>`;
+  if(!gs.length)return `<section class="chart-page" data-type="${type}" aria-label="${title}">${head}<div class="empty">${inc?'אין הכנסות בחודש הזה':'אין הוצאות בחודש הזה'}</div></section>`;
+  const rows=gs.map((g,i)=>{
+    const key=type+':'+g.name,op=!!(S.open&&S.open[key]),subs=op?subsFor(S.month,g.name,type):[];
+    const arrow=inc?'':`<button class="arr ${op?'open':''}" data-a="${esc(g.name)}" data-at="expense" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button>`;
+    return `<div class="lg"><div class="lgrow"><button data-g="${i}" data-gt="${type}" class="${selIdx===i?'on':''}"><i class="dot" style="background:${colors[i%colors.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button>${arrow}</div>${op?`<div class="subs">${subs.map(x=>`<div class="sub"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span></div>`).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>'}</div>`:''}</div>`}).join('');
+  return `<section class="chart-page" data-type="${type}" aria-label="${title}">${head}<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 180 180" aria-hidden="true">${donutPaths(gs,tot,selIdx,colors)}</svg><div class="mid"><small>${sel?esc(sel.name):'סה"כ'}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}%</small>`:''}</div></div><div class="legend">${rows}</div></div></section>`;
+}
+function categoryChartCard(){
+  const cur=Math.min(1,Math.max(0,S.chartPage||0));
+  const labels=['הוצאות לפי קטגוריה','הכנסות לפי קטגוריה'];
+  return `<div class="card chart-card"><div class="chart-vp" id="chartVp" role="group" tabindex="0" aria-label="פילוח קטגוריות ל${esc(mlabel(S.month))}. אפשר להחליק בין הוצאות להכנסות.">
+  <div class="chart-track" id="chartTrack">${chartPage('expense')}${chartPage('income')}</div></div>
+  <div class="chart-dots">${labels.map((l,i)=>`<button type="button" data-cp="${i}" class="${i===cur?'on':''}" ${i===cur?'aria-current="true"':''} aria-label="הצג ${l}"><i></i></button>`).join('')}</div></div>`;
+}
+let chartResize=null;
+function bindChart(){
+  const vp=$('#chartVp'),track=$('#chartTrack');if(!vp||!track)return;
+  const pages=[...track.children],n=pages.length;if(n<2)return;
+  const dots=[...document.querySelectorAll('[data-cp]')];
+  const rtl=getComputedStyle(track).direction==='rtl',sign=rtl?1:-1;
+  let cur=Math.min(n-1,Math.max(0,S.chartPage||0));
+  const width=()=>vp.clientWidth||1;
+  const fit=anim=>{
+    const h=pages[cur].offsetHeight;if(!h)return;
+    vp.style.transition=anim?'height .3s cubic-bezier(.22,.7,.3,1)':'none';
+    vp.style.height=h+'px';
+  };
+  const place=(i,anim)=>{
+    cur=Math.min(n-1,Math.max(0,i));S.chartPage=cur;
+    track.style.transition=anim?'transform .3s cubic-bezier(.22,.7,.3,1)':'none';
+    track.style.transform='translate3d('+(sign*cur*width())+'px,0,0)';
+    dots.forEach((d,k)=>{const on=k===cur;d.classList.toggle('on',on);if(on)d.setAttribute('aria-current','true');else d.removeAttribute('aria-current')});
+    fit(anim);
+  };
+  place(cur,false);
+  dots.forEach(d=>d.onclick=()=>place(+d.dataset.cp,true));
+  vp.onkeydown=e=>{
+    const step=e.key==='ArrowLeft'?(rtl?1:-1):e.key==='ArrowRight'?(rtl?-1:1):0;
+    if(!step)return;e.preventDefault();place(cur+step,true);
+  };
+  let sx=null,sy=null,drag=false,moved=false,base=0;
+  vp.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    sx=e.clientX;sy=e.clientY;drag=false;moved=false;base=sign*cur*width();
+  });
+  vp.addEventListener('pointermove',e=>{
+    if(sx==null)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!drag){
+      if(Math.abs(dx)<9&&Math.abs(dy)<9)return;
+      if(Math.abs(dy)>Math.abs(dx)){sx=null;return}
+      drag=true;track.style.transition='none';
+      try{vp.setPointerCapture(e.pointerId)}catch(_){}
+    }
+    const toward=dx*sign;
+    const edge=(cur===0&&toward<0)||(cur===n-1&&toward>0);
+    track.style.transform='translate3d('+(base+(edge?dx*.3:dx))+'px,0,0)';
+    if(Math.abs(dx)>9)moved=true;
+  });
+  const end=e=>{
+    if(sx==null)return;
+    const dx=(e&&typeof e.clientX==='number'?e.clientX:sx)-sx;sx=null;
+    if(!drag)return;
+    drag=false;
+    const threshold=Math.max(36,width()*.16),toward=dx*sign;
+    let next=cur;
+    if(toward>threshold)next=cur+1;else if(toward<-threshold)next=cur-1;
+    place(next,true);
+  };
+  vp.addEventListener('pointerup',end);
+  vp.addEventListener('pointercancel',end);
+  vp.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+  if(chartResize)window.removeEventListener('resize',chartResize);
+  chartResize=()=>place(cur,false);window.addEventListener('resize',chartResize);
+}
 function vHome(){
-  const t=totals(S.month);const gs=groupsFor(S.month);const tot=sum(gs,g=>g.v);
-  const sel=S.sel!=null&&gs[S.sel]?gs[S.sel]:null;
+  const t=totals(S.month);
   const keys=[];for(let i=5;i>=0;i--)keys.push(shiftM(S.month,-i));const tt=keys.map(totals);const mx=Math.max(1,...tt.map(x=>Math.max(x.inc,x.exp)));
   const recent=sortTx(DB.transactions.slice()).slice(0,5);
   return`${monthBar()}
   <div class="kpis"><div class="kpi net wide"><small>מאזן חודשי נטו</small><b class="${t.net>=0?'pos':'neg'}">${fmt(t.net)}</b>${t.sav?`<small style="margin:6px 0 0">אחרי חיסכון (${fmt(t.sav)}): <b style="font-size:15px" class="${t.after>=0?'pos':'neg'}">${fmt(t.after)}</b></small>`:''}</div>
   <div class="kpi"><small>סה"כ הכנסות</small><b class="pos">${fmt(t.inc)}</b></div><div class="kpi"><small>סה"כ הוצאות</small><b class="neg">${fmt(t.exp)}</b></div></div>
   ${dashboardInsightsView()}
-  <div class="home-charts"><div class="card"><div class="sec" style="margin-top:0"><h2>הוצאות לפי קטגוריה</h2></div>
-  ${gs.length?`<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 180 180" id="dsvg">${donutPaths(gs,tot)}</svg><div class="mid"><small>${sel?esc(sel.name):'סה"כ'}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}%</small>`:''}</div></div>
-  <div class="legend">${gs.map((g,i)=>{const op=S.open&&S.open[g.name];const subs=op?subsFor(S.month,g.name):[];return`<div class="lg"><div class="lgrow"><button data-g="${i}" class="${S.sel===i?'on':''}"><i class="dot" style="background:${PALETTE[i%PALETTE.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button><button class="arr ${op?'open':''}" data-a="${esc(g.name)}" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button></div>${op?`<div class="subs">${subs.map(x=>`<div class="sub"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span></div>`).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>'}</div>`:''}</div>`}).join('')}</div></div>`:'<div class="empty">אין הוצאות בחודש הזה</div>'}</div>
+  <div class="home-charts">${categoryChartCard()}
   <div class="card bar-card"><div class="sec" style="margin-top:0"><h2>6 חודשים אחרונים</h2></div><div class="bars">${keys.map((k,i)=>`<div class="col ${k===S.month?'cur':''}"><div class="pair"><i style="height:${tt[i].inc/mx*100}%;background:var(--green)"></i><i style="height:${tt[i].exp/mx*100}%;background:var(--red)"></i></div><small>${MONTHS[+k.slice(5)-1].slice(0,3)}</small></div>`).join('')}</div>
   <div style="display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mute);margin-top:8px"><span><i class="dot" style="background:var(--green);display:inline-block"></i> הכנסות</span><span><i class="dot" style="background:var(--red);display:inline-block"></i> הוצאות</span></div></div></div>
   <div class="sec"><h2>תנועות אחרונות</h2><button class="link" id="all">כל התנועות ›</button></div>
   <div class="card" style="padding:4px 16px">${recent.length?recent.map(txRow).join(''):'<div class="empty">עדיין אין תנועות. לחץ על + כדי להוסיף.</div>'}</div>
   ${DB.fresh&&!DB.transactions.length?'<div class="note">התחלת מאפס. אם יש לך קובץ נתונים (מהגיליון), אפשר לייבא אותו דרך ⚙️ הגדרות.</div>':''}`}
-bind.home=()=>{bindMonth();bindInsights();bindTxRows();$('#all').onclick=()=>{S.tab='tx';S.f.month=S.month;render()};
-  const pick=i=>{S.sel=S.sel===i?null:i;render()};app.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>pick(+e.dataset.g));app.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{S.open=S.open||{};S.open[e.dataset.a]=!S.open[e.dataset.a];render()})};
+bind.home=()=>{bindMonth();bindInsights();bindChart();bindTxRows();$('#all').onclick=()=>{S.tab='tx';S.f.month=S.month;render()};
+  const pick=(i,type)=>{const k=type==='income'?'selI':'selE';S[k]=S[k]===i?null:i;render()};app.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>{const sec=e.closest('.chart-page');pick(+e.dataset.g,e.dataset.gt||(sec&&sec.dataset.type)||'expense')});app.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{S.open=S.open||{};const k=(e.dataset.at||'expense')+':'+e.dataset.a;S.open[k]=!S.open[k];render()})};
 
 /* ---------- transactions ---------- */
 function vTx(){

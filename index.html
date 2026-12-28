@@ -49,6 +49,14 @@ h1,h2,h3{margin:0}
 .lgrow{display:flex;align-items:center;gap:2px}.lgrow>button:first-child{flex:1;min-width:0}
 .legend button.arr{width:34px;height:34px;flex:none;justify-content:center;font-size:18px;color:var(--mute);padding:0;transition:transform .15s}.legend button.arr.open{transform:rotate(180deg)}
 .subs{margin:2px 34px 6px 8px;padding:4px 10px;background:var(--bg);border-radius:10px}.sub{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}.sub .n{flex:1}.sub .v{font-weight:600}.sub .p{font-size:11px;color:var(--mute);width:34px;text-align:left}
+.subs button.sub{width:100%;padding:6px 4px;border-radius:8px;text-align:right;transition:background .15s}
+.subs button.sub:hover{background:rgba(15,23,42,.045)}
+.sub .arw{font-size:11px;color:var(--mute);width:14px;flex:none;text-align:center;transition:transform .15s;font-style:normal}
+.sub .arw.open{transform:rotate(180deg)}
+.subitems{margin:0 20px 4px 0;padding:2px 10px 2px 34px;border-right:2px solid var(--line)}
+.subitem{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12.5px}
+.subitem .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+.subitem .v{font-weight:600;font-size:12.5px;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .legend span.n{flex:1;font-size:14px}
 .legend span.v{font-size:14px;font-weight:600}
@@ -306,7 +314,7 @@ function defaultDB(){
 }
 
 /* ---------- state ---------- */
-const S={tab:'home',month:mkey(todayStr()),selE:null,selI:null,chartPage:0,f:{q:'',month:'all',type:'all',cat:'all',pm:'all'},locked:true};
+const S={tab:'home',month:mkey(todayStr()),selE:null,selI:null,chartPage:0,openSub:{},f:{q:'',month:'all',type:'all',cat:'all',pm:'all'},locked:true};
 const cat=id=>DB.categories.find(c=>c.id===id);
 const acc=id=>DB.accounts.find(a=>a.id===id);
 function clabel(c){if(!c)return'—';const dup=DB.categories.filter(x=>x.name===c.name&&x.type===c.type).length>1;return dup&&c.group!==c.name?c.group+' · '+c.name:c.name}
@@ -485,7 +493,7 @@ function donutPaths(gs,total,selIdx,colors){let a=0;const R=80,r=54,cx=90,cy=90;
   const d=`M${A[0]},${A[1]} A${R},${R} 0 ${large} 1 ${B[0]},${B[1]} L${C[0]},${C[1]} A${r},${r} 0 ${large} 0 ${D[0]},${D[1]} Z`;a=a2;
   return`<path data-g="${i}" d="${d}" fill="${colors[i%colors.length]}" opacity="${selIdx==null||selIdx===i?1:.35}"/>`}).join('')}
 const PALETTE=['#ef4444','#f97316','#f59e0b','#84cc16','#14b8a6','#0ea5e9','#6366f1','#a855f7','#ec4899','#64748b','#10b981','#e11d48','#eab308','#06b6d4'];
-function subsFor(k,gname,type){const g={};monthTx(k).filter(t=>t.type===type).forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';if(n!==gname)return;const nm=c?c.name:'אחר';g[nm]=(g[nm]||0)+t.amount});return Object.entries(g).map(([name,v])=>({name,v})).filter(x=>x.v!==0).sort((a,b)=>b.v-a.v)}
+function subsFor(k,gname,type){const g={};monthTx(k).filter(t=>t.type===type).forEach(t=>{const c=cat(t.category_id);const n=c?c.group:'אחר';if(n!==gname)return;const nm=c?c.name:'אחר';const s=g[nm]=g[nm]||{name:nm,v:0,txs:[]};s.v+=t.amount;s.txs.push(t)});return Object.values(g).filter(x=>x.v!==0).sort((a,b)=>b.v-a.v).map(x=>{x.txs.sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount)||(a.ord||0)-(b.ord||0));return x})}
 const INCOME_PALETTE=['#0d9488','#16a34a','#0891b2','#65a30d','#14b8a6','#22c55e','#0284c7','#4ade80','#059669','#06b6d4','#84cc16','#0ea5e9','#10b981','#38bdf8'];
 function chartPage(type){
   const inc=type==='income',colors=inc?INCOME_PALETTE:PALETTE;
@@ -495,9 +503,18 @@ function chartPage(type){
   const head=`<div class="sec" style="margin-top:0"><h2>${title}</h2></div>`;
   if(!gs.length)return `<section class="chart-page" data-type="${type}" aria-label="${title}">${head}<div class="empty">${inc?'אין הכנסות בחודש הזה':'אין הוצאות בחודש הזה'}</div></section>`;
   const rows=gs.map((g,i)=>{
-    const key=type+':'+g.name,op=!!(S.open&&S.open[key]),subs=op?subsFor(S.month,g.name,type):[];
-    const arrow=inc?'':`<button class="arr ${op?'open':''}" data-a="${esc(g.name)}" data-at="expense" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button>`;
-    return `<div class="lg"><div class="lgrow"><button data-g="${i}" data-gt="${type}" class="${selIdx===i?'on':''}"><i class="dot" style="background:${colors[i%colors.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button>${arrow}</div>${op?`<div class="subs">${subs.map(x=>`<div class="sub"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span></div>`).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>'}</div>`:''}</div>`}).join('');
+    const key=type+':'+g.name,allSubs=inc?[]:subsFor(S.month,g.name,type);
+    const breakable=!inc&&!(allSubs.length===1&&allSubs[0].name===g.name);
+    const op=breakable&&!!(S.open&&S.open[key]),subs=op?allSubs:[];
+    const arrow=breakable?`<button class="arr ${op?'open':''}" data-a="${esc(g.name)}" data-at="expense" aria-label="פירוט תת-קטגוריות" aria-expanded="${op?'true':'false'}">▾</button>`:'';
+    const subHtml=subs.map(x=>{
+      const sk=key+':'+x.name,sop=!!(S.openSub&&S.openSub[sk]),n=x.txs.length;
+      const cells=`<span class="n">${esc(x.name)}</span><span class="v">${fmt(x.v)}</span><span class="p">${tot?Math.round(x.v/tot*100):0}%</span>`;
+      if(!n)return `<div class="sub">${cells}</div>`;
+      const items=sop?`<div class="subitems">${x.txs.map(t=>`<div class="subitem"><span class="n">${esc(t.description||'—')}</span><span class="v">${t.amount<0?'-':''}${fmt(Math.abs(t.amount))}</span></div>`).join('')}</div>`:'';
+      return `<button type="button" class="sub" data-s="${esc(sk)}" aria-expanded="${sop?'true':'false'}" aria-label="${esc(x.name)}, ${n} תנועות, ${fmt(x.v)}. לחיצה לפירוט"><i class="arw ${sop?'open':''}" aria-hidden="true">▾</i>${cells}</button>${items}`;
+    }).join('')||'<div class="sub"><span class="n">אין פירוט</span></div>';
+    return `<div class="lg"><div class="lgrow"><button data-g="${i}" data-gt="${type}" class="${selIdx===i?'on':''}"><i class="dot" style="background:${colors[i%colors.length]}"></i><span class="n">${esc(g.name)}</span><span class="v">${fmt(g.v)}</span><span class="p">${Math.round(g.v/tot*100)}%</span></button>${arrow}</div>${op?`<div class="subs">${subHtml}</div>`:''}</div>`}).join('');
   return `<section class="chart-page" data-type="${type}" aria-label="${title}">${head}<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 180 180" aria-hidden="true">${donutPaths(gs,tot,selIdx,colors)}</svg><div class="mid"><small>${sel?esc(sel.name):'סה"כ'}</small><b>${fmt(sel?sel.v:tot)}</b>${sel?`<small>${Math.round(sel.v/tot*100)}%</small>`:''}</div></div><div class="legend">${rows}</div></div></section>`;
 }
 function categoryChartCard(){
@@ -583,7 +600,8 @@ function vHome(){
   <div class="card" style="padding:4px 16px">${recent.length?recent.map(txRow).join(''):'<div class="empty">עדיין אין תנועות. לחץ על + כדי להוסיף.</div>'}</div>
   ${DB.fresh&&!DB.transactions.length?'<div class="note">התחלת מאפס. אם יש לך קובץ נתונים (מהגיליון), אפשר לייבא אותו דרך ⚙️ הגדרות.</div>':''}`}
 bind.home=()=>{bindMonth();bindInsights();bindChart();bindTxRows();$('#all').onclick=()=>{S.tab='tx';S.f.month=S.month;render()};
-  const pick=(i,type)=>{const k=type==='income'?'selI':'selE';S[k]=S[k]===i?null:i;render()};app.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>{const sec=e.closest('.chart-page');pick(+e.dataset.g,e.dataset.gt||(sec&&sec.dataset.type)||'expense')});app.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{S.open=S.open||{};const k=(e.dataset.at||'expense')+':'+e.dataset.a;S.open[k]=!S.open[k];render()})};
+  const pick=(i,type)=>{const k=type==='income'?'selI':'selE';S[k]=S[k]===i?null:i;render()};app.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>{const sec=e.closest('.chart-page');pick(+e.dataset.g,e.dataset.gt||(sec&&sec.dataset.type)||'expense')});app.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{S.open=S.open||{};const k=(e.dataset.at||'expense')+':'+e.dataset.a;S.open[k]=!S.open[k];render()});
+  app.querySelectorAll('[data-s]').forEach(e=>e.onclick=()=>{S.openSub=S.openSub||{};const k=e.dataset.s;S.openSub[k]=!S.openSub[k];render()})};
 
 /* ---------- transactions ---------- */
 function vTx(){
